@@ -3,15 +3,14 @@
 # Download information from ftp.isc.org about Usenet hierarchies
 # (newsgroups with their descriptions, rules for control articles, PGP keys).
 #
-# This script is primarily used to generate the web pages at:
-#   http://usenet.trigofacile.com/hierarchies/
-# and its mirror at:
+# This script is used to generate the web pages at:
 #   https://usenet.blueworldhosting.com/hierarchies/
+# (originally http://usenet.trigofacile.com/hierarchies/).
 #
 # Original version written in 2007, and maintained since then by Julien ÉLIE.
 #
 # Github repository to view the latest source code and report possible issues:
-#   https://github.com/Julien-Elie/usenet-hierarchies/
+#   https://github.com/jrehmer/usenet-hierarchies/
 #
 # SPDX-License-Identifier: MIT
 

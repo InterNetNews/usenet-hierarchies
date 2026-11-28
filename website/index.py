@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 #
 # Script used to generate the web pages at:
-#   http://usenet.trigofacile.com/hierarchies/
-# and its mirror at:
 #   https://usenet.blueworldhosting.com/hierarchies/
+# (originally http://usenet.trigofacile.com/hierarchies/).
 #
 # Original version written in 2007, and maintained since then by Julien ÉLIE.
 #
 # Github repository to view the latest source code and report possible issues:
-#   https://github.com/Julien-Elie/usenet-hierarchies/
+#   https://github.com/jrehmer/usenet-hierarchies/
 #
 # SPDX-License-Identifier: MIT
 

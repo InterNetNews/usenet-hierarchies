@@ -9,7 +9,7 @@ and general support.
 ## Description
 
 Here are the materials used to generate the web pages at
-http://usenet.trigofacile.com/hierarchies/.  This web site provides a merged
+https://usenet.blueworldhosting.com/hierarchies/.  This web site provides a merged
 view of information related to Usenet hierarchies.  It notably helps in
 finding the current list of newsgroups, their moderation status, the latest
 changes, and administrative information about hierarchies.
@@ -40,7 +40,7 @@ mere ASCII.  Its installation is as simple as running `pip install unidecode`.
 ## Installing
 
 In case you really need your own installation and cannot just use the data
-from the [web site](http://usenet.trigofacile.com/hierarchies/), you'll have
+from the [web site](https://usenet.blueworldhosting.com/hierarchies/), you'll have
 to at least do the following actions.
 
 - Copy the files of this project and integrate them in the way which works
@@ -56,19 +56,14 @@ in `libusenet_hierarchies.py`, and then be processed.
 
 - Put in your web directory `index.py`, a script which generates an HTML page
 in response to an HTTP request.  It should be part of your web pages along
-with `.htaccess`, `favicon.ico`, and `style.css`.  Your Apache configuration,
-if running that web server, needs declaring the use of embedded `mod_wsgi`
-with something like that in the corresponding VirtualHost:
-
-```ApacheConf
-    WSGIScriptAlias /hierarchies /home/iulius/public_html/usenet/hierarchies/index.py process-group=usenet.trigofacile.com
-    WSGIDaemonProcess usenet.trigofacile.com
-    WSGIProcessGroup usenet.trigofacile.com
-```
+with `.htaccess`, `favicon.ico`, and `style.css`.  For Apache, the [Quick
+Install Guide](../README.md#quick-install-guide) in the top-level README gives
+the complete `mod_wsgi` and URL rewriting configuration used by
+https://usenet.blueworldhosting.com/hierarchies/.
 
 - If you wish to use URL rewriting to have nice URLs like
-http://usenet.trigofacile.com/hierarchies/checkgroups/fr.txt instead of
-http://usenet.trigofacile.com/hierarchies/index.py?see=FR&only=checkgroups,
+https://usenet.blueworldhosting.com/hierarchies/checkgroups/fr.txt instead of
+https://usenet.blueworldhosting.com/hierarchies/index.py?see=FR&only=checkgroups,
 enable the `mod_rewrite` Apache module, set `_REWRITEURL` to `True` in
 `index.py`, and ensure the `RewriteRule` lines in `.htaccess` fit your
 installation.  Otherwise, just set `_REWRITEURL` to `False` and comment the

@@ -14,16 +14,16 @@
 :root {
   color-scheme: light dark;
   /*                      light (paper)  dark (phosphor) */
-  --bg:           light-dark(#f6f4ea, #070b07);
+  --bg:           light-dark(#fafadc, #070b07);   /* Julien's original cream */
   --fg:           light-dark(#1c2a1a, #b8f0b0);
   --fg-bright:    light-dark(#000000, #e8ffe4);
   --fg-dim:       light-dark(#56664f, #7fae78);
-  --rule:         light-dark(#b8b39b, #2f5a2c);
+  --rule:         light-dark(#c4c08e, #2f5a2c);
   --link:         light-dark(#0b4fb3, #6ab0ff);   /* blue */
   --link-visited: light-dark(#6b3fa0, #b39dff);   /* violet-blue */
   --quote:        light-dark(#0e6b68, #7fd3d0);   /* quoted text */
   --key:          light-dark(#7a2f9a, #e0b0ff);
-  --panel:        light-dark(#eeeadc, #0d140d);
+  --panel:        light-dark(#f0f0cc, #0d140d);
   --scanline:     light-dark(transparent, rgba(255, 255, 255, 0.018));
   --glow:         light-dark(transparent, rgba(184, 240, 176, 0.35));
 }

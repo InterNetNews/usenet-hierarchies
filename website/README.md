@@ -26,10 +26,9 @@ to Usenet hierarchies, and to generate these files with merged information.
 
 ## Requirements
 
-- Python 2 is currently required as the [web
-site](http://usenet.trigofacile.com/hierarchies/) running this package uses
-a version of the `mod_wsgi` Apache module that has been built against Python
-2.7.
+- Python 3 (tested with 3.9 and 3.13).  The `mod_wsgi` Apache module must be
+built against Python 3.  (The original Python 2 version can be found in the
+history of the Git repository.)
 
 - A web server with a WSGI framework (like `mod_wsgi` for Apache) needs being
 installed.

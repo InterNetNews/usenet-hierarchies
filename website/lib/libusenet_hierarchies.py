@@ -1,11 +1,12 @@
-#!/usr/bin/python
-# -*- coding: utf-8 -*-
+#!/usr/bin/env python3
 #
 # Generate and manipulate an XML document containing information about Usenet
 # hierarchies.
 #
 # This library is primarily used to generate the web pages at:
 #   http://usenet.trigofacile.com/hierarchies/
+# and its mirror at:
+#   https://usenet.blueworldhosting.com/hierarchies/
 #
 # Original version written in 2007, and maintained since then by Julien ÉLIE.
 #
@@ -14,13 +15,15 @@
 #
 # SPDX-License-Identifier: MIT
 
-import codecs
 import os
 import os.path
 from xml.dom.minidom import Document, parseString
 
 # URL and paths to customize, to fit your configuration.
-_PATH = "/home/iulius/public_html/usenet/hierarchies/data/"
+_PATH = os.environ.get(
+    "USENET_HIERARCHIES_DATA",
+    "/usr/local/www/apache24/data/hierarchies/data/",
+)
 
 # https://ftp.isc.org/pub/pgpcontrol/PGPKEYS
 _PGPKEYS = os.path.join(_PATH, "isc/PGPKEYS")
@@ -91,7 +94,7 @@ class Hierarchy:
 
     def __str__(self):
         """Pretty print."""
-        return self.description
+        return ", ".join(self.description)
 
     def hier2dict(self):
         """Convert a Hierarchy to a dictionary."""
@@ -109,6 +112,12 @@ class Hierarchy:
         information = d[self.name]
         for attribute in _ATTRIBUTES:
             setattr(self, attribute, information.get(attribute, []))
+
+
+def _read_lines(path, **kwargs):
+    """Return the lines of a text file, closing it afterwards."""
+    with open(path, "r", **kwargs) as f:
+        return f.readlines()
 
 
 def _update_dict(dictionary, d):
@@ -184,16 +193,19 @@ def _dict2xml(dictionary, doc_path):
     # </usenet>
 
     # Write the XML document.
-    doc_file = codecs.open(doc_path, "w", "utf-8")
-    doc_file.writelines(doc.toprettyxml(" ", "\n", "utf-8").decode("utf-8"))
-    doc_file.close()
+    # Write to a temporary file first, so that the web site never reads a
+    # partially written database.
+    tmp_path = doc_path + ".tmp"
+    with open(tmp_path, "wb") as doc_file:
+        doc_file.write(doc.toprettyxml(" ", "\n", "utf-8"))
+    os.replace(tmp_path, doc_path)
 
 
 def _xml2dict(doc_path):
     """Convert an XML document to a dictionary."""
     dictionary = dict()
-    document = codecs.open(doc_path, "r", "utf-8").read()
-    doc = parseString(document.encode("utf-8"))
+    with open(doc_path, "rb") as doc_file:
+        doc = parseString(doc_file.read())
     # Search every hierarchy.
     for node in doc.getElementsByTagName("hierarchy"):
         # node is a hierarchy.
@@ -225,14 +237,14 @@ def _xml2dict(doc_path):
                     # Check whether d has such a key.
                     if info.nodeName in d:
                         d[info.nodeName].append(
-                            (info.firstChild.nodeValue).strip().encode("utf-8")
+                            (info.firstChild.nodeValue).strip()
                         )
                     else:
                         d[info.nodeName] = [
-                            (info.firstChild.nodeValue).strip().encode("utf-8")
+                            (info.firstChild.nodeValue).strip()
                         ]
             elif info.nodeName == "name":
-                name = (info.firstChild.nodeValue).strip().encode("utf-8")
+                name = (info.firstChild.nodeValue).strip()
         # If we have everything we need, update the dictionary.
         if name:
             dictionary = _update_dict(dictionary, {name: d})
@@ -264,7 +276,7 @@ def _parse_control(file_control, dictionary):
     """Parse the control.ctl file."""
     beginning = False
     hier = None
-    for line in codecs.open(file_control, "r", "utf-8"):
+    for line in _read_lines(file_control, encoding="utf-8", errors="replace"):
         line = line.strip()
         if beginning:
             # A new hierarchy.
@@ -370,7 +382,7 @@ def _parse_pgpkeys(file_pgpkeys, dictionary):
     """Parse the PGPKEYS file."""
     beginning = False
     pgp = False
-    for line in codecs.open(file_pgpkeys, "r", "ISO-8859-1"):
+    for line in _read_lines(file_pgpkeys, encoding="ISO-8859-1"):
         line = line.strip()
         if beginning:
             # A new hierarchy.
@@ -417,7 +429,7 @@ def _parse_newsgroups(file_newsgroups, dictionary):
     """Parse the newsgroups file."""
     hierarchies = []
     prev = ""
-    for line in codecs.open(file_newsgroups, "r"):
+    for line in _read_lines(file_newsgroups, encoding="ISO-8859-1"):
         newsgroupslist = line.split("\t")
         hierarchy = newsgroupslist[0].split(".")[0].upper()
         if hierarchy != prev:
@@ -436,7 +448,7 @@ def _parse_hierarchy_notes(file_hierarchy_notes, dictionary):
     """Parse the hierarchy-notes.txt file."""
     hierName = ""
     notes = ""
-    for line in codecs.open(file_hierarchy_notes, "r"):
+    for line in _read_lines(file_hierarchy_notes, encoding="utf-8"):
         line = line.rstrip()
         if line.startswith(" "):
             # We're reading the notes for a hierarchy.
@@ -463,7 +475,11 @@ def _parse_hierarchy_notes(file_hierarchy_notes, dictionary):
 def _make_pretty_logs(logfile, actions):
     """Return a list of actions from the logs."""
     tempactions = []
-    for line in codecs.open(logfile, "r"):
+    # Old logs contain a few descriptions in other charsets: keep their bytes
+    # as they are (surrogateescape) so the changelog is a faithful copy.
+    with open(logfile, "r", encoding="utf-8", errors="surrogateescape") as f:
+        lines = f.readlines()
+    for line in lines:
         line = line.strip()
         loglist = line.split()
         if len(loglist) < 5:
@@ -494,10 +510,13 @@ def _write_pretty_logs(file_prettylogs, path_logs):
         if os.path.isfile(logfile):
             actions = _make_pretty_logs(logfile, actions)
     actions.reverse()
-    log_file = codecs.open(file_prettylogs, "w")
-    for line in actions:
-        log_file.write(line + "\n")
-    log_file.close()
+    tmp_path = file_prettylogs + ".tmp"
+    with open(
+        tmp_path, "w", encoding="utf-8", errors="surrogateescape"
+    ) as log_file:
+        for line in actions:
+            log_file.write(line + "\n")
+    os.replace(tmp_path, file_prettylogs)
 
 
 def _list_hierarchies(dictionary, key="all", value="all"):

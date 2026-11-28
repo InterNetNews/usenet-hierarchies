@@ -1,8 +1,9 @@
-#!/usr/bin/python
-# -*- coding: utf-8 -*-
+#!/usr/bin/env python3
 #
 # Script used to generate the web pages at:
 #   http://usenet.trigofacile.com/hierarchies/
+# and its mirror at:
+#   https://usenet.blueworldhosting.com/hierarchies/
 #
 # Original version written in 2007, and maintained since then by Julien ÉLIE.
 #
@@ -11,16 +12,17 @@
 #
 # SPDX-License-Identifier: MIT
 
-import cgi
+import html
+import os
 import re
 import sys
 import time
-import urlparse
+import urllib.parse
 
 # URL and paths to customize, to fit your configuration.
-_WEBSITE = "http://usenet.trigofacile.com"
-_FAVICON = "/favicon.ico"
-_STYLE = "/style.css"
+_WEBSITE = "https://usenet.blueworldhosting.com"
+_FAVICON = "/hierarchies/favicon.ico"
+_STYLE = "/hierarchies/style.css"
 _SUBDIR = "/hierarchies/"
 
 # Enable if URL rewriting is on.
@@ -31,9 +33,11 @@ _URL_CONTROL_ISC = "https://ftp.isc.org/usenet/control/"
 _URL_LOGS_ISC = "https://ftp.isc.org/usenet/CONFIG/LOGS/"
 
 # Import required libusenet_hierarchies library.
-_LIBUSENET = "/home/iulius/scripts/usenet"
+_LIBUSENET = os.environ.get(
+    "USENET_HIERARCHIES_LIB", "/opt/usenet-hierarchies/lib"
+)
 sys.path.insert(0, _LIBUSENET)
-import libusenet_hierarchies
+import libusenet_hierarchies  # noqa: E402
 
 # Texts displayed at the top of web pages.
 _MANAGED = (
@@ -124,14 +128,31 @@ _SOURCE = (
     ' <a href="https://ftp.isc.org/pub/usenet/CONFIG/LOGS/">the logs of'
     " control messages</a>.</em><br>\n<em>Those external data are used to"
     " generate this web site.  To report an issue about the generation, please"
-    " use the "
-    ' <a href="https://github.com/Julien-Elie/usenet-hierarchies/issues">issue'
-    " tracker on GitHub</a> or post to"
-    ' <a href="news:news.admin.hierarchies">news.admin.hierarchies</a>.'
-    " </em><br>\n<em>You might also want to read"
+    " use the"
+    ' <a href="https://github.com/jrehmer/usenet-hierarchies/issues">issue'
+    " tracker on GitHub</a>.</em><br>\n<em>You might also want to read"
     ' <a href="https://www.eyrie.org/~eagle/faqs/usenet-hier.html">the Usenet'
-    " hierarchy administration FAQ</a>.</em></p>\n"
+    " hierarchy administration FAQ</a>.</em><br>\n<em>This is a mirror of"
+    ' <a href="http://usenet.trigofacile.com/hierarchies/">the site'
+    " originally created and maintained by Julien \u00c9LIE</a>.  If you'd like"
+    " to mirror this site, you can find the code at"
+    ' <a href="https://github.com/jrehmer/usenet-hierarchies">'
+    "https://github.com/jrehmer/usenet-hierarchies</a>.</em><br>\n<em>Much"
+    " appreciation to Julien for producing the original site, and all his"
+    " efforts to make Usenet a better place.</em></p>\n"
 )
+
+
+def _escape(text):
+    """Escape &, < and >, as the cgi.escape() of Python 2 did."""
+    return html.escape(text, quote=False)
+
+
+def _read_lines(path):
+    """Return the lines of a UTF-8 data file.  A few old log entries contain
+    bytes in other charsets; they are displayed as replacement characters."""
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        return f.readlines()
 
 
 def _html_begin(title):
@@ -231,7 +252,7 @@ def _html_end():
 
 def _anchorify(text, mailModif=True, urlModif=True):
     """Recognize URL and mail patterns, and HTMLify them."""
-    text = cgi.escape(text)
+    text = _escape(text)
     if mailModif:
         text = re.sub(
             "([_a-zA-Z0-9-+]+)(\\.[_a-zA-Z0-9-+]+)*"
@@ -303,12 +324,7 @@ def _print_control_entry(dictionary, name, text=True, controlstyle="inn"):
 
     for item in h.control:
         # We need to *copy* it (a deepcopy is not necessary here).
-        control = [
-            item[0].encode("utf-8"),
-            item[1].encode("utf-8"),
-            item[2].encode("utf-8"),
-            item[3].encode("utf-8"),
-        ]
+        control = list(item)
         if controlstyle == "cnews":
             if control[2].endswith(".*"):
                 control[2] = control[2][:-2]
@@ -400,7 +416,7 @@ def _page_list_hierarchies(dictionary, status):
         beginHier = False
         beginNotes = False
         beginPar = False
-        for line in file(libusenet_hierarchies._HIERARCHY_NOTES, "r"):
+        for line in _read_lines(libusenet_hierarchies._HIERARCHY_NOTES):
             line = line.rstrip()
             if line.startswith("   "):
                 # Main title.
@@ -413,7 +429,7 @@ def _page_list_hierarchies(dictionary, status):
                 line = line.replace("Gabor", "Gábor")
                 line = line.replace("Nandor", "Nándor")
                 line = line.replace("Horvath", "Horváth")
-                answer += cgi.escape(line[2:]) + " "
+                answer += _escape(line[2:]) + " "
             elif line.endswith(".*") and not line.startswith(" "):
                 # New hierarchy.
                 if not beginHier:
@@ -456,7 +472,7 @@ def _page_list_hierarchies(dictionary, status):
                     beginPar = True
                 line = line.replace(
                     "opening an issue at",
-                    '<a href="https://github.com/Julien-Elie/'
+                    '<a href="https://github.com/jrehmer/'
                     + 'usenet-hierarchies/issues">opening an issue</a>.',
                 )
                 line = line.replace(
@@ -479,7 +495,7 @@ def _page_list_hierarchies(dictionary, status):
                     "<https://raw.githubusercontent.com/Julien-Elie/"
                     + "usenet-hierarchies/main/nas/data/hierarchies/"
                     + "Description>",
-                    '<a href="https://raw.githubusercontent.com/Julien-Elie/'
+                    '<a href="https://raw.githubusercontent.com/jrehmer/'
                     + "usenet-hierarchies/main/nas/data/hierarchies/"
                     + 'Description">a merged list of hierarchies</a>',
                 )
@@ -554,13 +570,15 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
         + 'data/">Full files</a> are also available.</p>\n'
     )
 
-    prettylogs = []
-    for line in file(libusenet_hierarchies._PRETTYLOGS, "r"):
-        prettylogs.append(line.strip())
+    prettylogs = [
+        line.strip()
+        for line in _read_lines(libusenet_hierarchies._PRETTYLOGS)
+    ]
 
-    newsgroups = []
-    for line in file(libusenet_hierarchies._NEWSGROUPS_UTF8, "r"):
-        newsgroups.append(line.strip())
+    newsgroups = [
+        line.strip()
+        for line in _read_lines(libusenet_hierarchies._NEWSGROUPS_UTF8)
+    ]
 
     seen = []
     if len(hierlist) > 30:
@@ -638,7 +656,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
 
             if "key_id" in d:
                 for id in d["key_id"]:
-                    answer += "<li>Key User ID: " + cgi.escape(id) + "</li>\n"
+                    answer += "<li>Key User ID: " + _escape(id) + "</li>\n"
 
             if "key_url" in d:
                 for url in d["key_url"]:
@@ -672,7 +690,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                 answer += '<li><p>Comments:</p>\n<pre class="comment">\n'
                 for comment in d["comments"]:
                     answer += (
-                        cgi.escape(comment).replace("&lt;br&gt;", "\n") + "\n"
+                        _escape(comment).replace("&lt;br&gt;", "\n") + "\n"
                     )
                 answer += "</pre></li>\n"
 
@@ -680,7 +698,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                 answer += '<li><p>Historic notes:</p>\n<pre class="comment">\n'
                 for note in d["notes"]:
                     answer += (
-                        cgi.escape(note).replace("&lt;br&gt;", "\n") + "\n"
+                        _escape(note).replace("&lt;br&gt;", "\n") + "\n"
                     )
                 answer += "</pre></li>\n"
 
@@ -706,7 +724,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
             changegroup = []
             for line in prettylogs:
                 elem = line.split()
-                if elem[3].startswith(hierarchy):
+                if len(elem) > 3 and elem[3].startswith(hierarchy):
                     if elem[2] == "changegroup":
                         if (
                             len(elem) < 8
@@ -818,7 +836,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                     + '</p>\n<pre class="newsgroups">\n'
                 )
                 for line in matched:
-                    answer += cgi.escape(line) + "\n"
+                    answer += _escape(line) + "\n"
                 answer += "</pre></li>\n"
             else:
                 answer += (
@@ -839,11 +857,15 @@ def application(environ, start_response):
     httpstatus = "200 OK"
     answer = ""
 
-    query = urlparse.parse_qs(environ["QUERY_STRING"])
-    status = cgi.escape(query.get("status", ["managed"])[0])
-    see = cgi.escape(query.get("see", [""])[0])
-    controlstyle = cgi.escape(query.get("controlstyle", ["inn"])[0])
-    only = cgi.escape(query.get("only", [""])[0])
+    query = urllib.parse.parse_qs(environ.get("QUERY_STRING", ""))
+    # Query parameters end up in HTML attributes, so quotes are escaped too.
+    status = html.escape(query.get("status", ["managed"])[0])
+    see = html.escape(query.get("see", [""])[0])
+    controlstyle = html.escape(query.get("controlstyle", ["inn"])[0])
+    only = html.escape(query.get("only", [""])[0])
+    # Unknown styles would raise a KeyError in _page_info_hierarchies().
+    if controlstyle not in ["cnews", "dnews", "inn"]:
+        controlstyle = "inn"
 
     # As the information is not provided in the query string after RewriteRule
     # rewrites the URL, we need to compute it.
@@ -902,7 +924,7 @@ def application(environ, start_response):
                 return item.lower() + "."
 
             hierlist = list(map(trans, hierlist))
-            for line in file(libusenet_hierarchies._NEWSGROUPS_UTF8):
+            for line in _read_lines(libusenet_hierarchies._NEWSGROUPS_UTF8):
                 for item in hierlist:
                     if line.startswith(item):
                         answer += line
@@ -921,11 +943,12 @@ def application(environ, start_response):
             answer += _page_list_hierarchies(dictionary, status)
         answer += _html_end()
 
+    body = answer.encode("utf-8")
     response_headers = [
         ("Content-Type", content_type),
-        ("Content-Length", str(len(answer))),
+        ("Content-Length", str(len(body))),
     ]
 
     start_response(httpstatus, response_headers)
 
-    return [answer]
+    return [body]

@@ -29,12 +29,12 @@ details):
 
 - Python 3 (tested with 3.9 and 3.13).
 
-- Apache 2.4 with `mod_rewrite` and `mod_wsgi` built against the same
-Python 3 (another WSGI server works too, but the URL rewriting below is
-written for Apache).
+- Apache 2.4 with `mod_rewrite` and `mod_wsgi` built against that same
+Python 3.  (Another WSGI server works too, but the URL rewriting below is
+written for Apache.)
 
-- The Python module `unidecode`, used to generate the ASCII list of
-newsgroups.
+- The Python module `unidecode`, installed for that same Python, used to
+generate the ASCII list of newsgroups.
 
 - Outgoing HTTPS access to ftp.isc.org, from which the data is downloaded
 daily, and cron to schedule it.
@@ -42,123 +42,200 @@ daily, and cron to schedule it.
 
 ## Quick Install Guide
 
-These are the steps used for https://usenet.blueworldhosting.com/hierarchies/,
-which runs in a SmartOS zone with pkgsrc (Apache 2.4 with the event MPM,
-Python 3.13).  Adapt the package names and paths to your system; the paths
-below are the defaults in the scripts.
+This guide works on any Unix-like system.  It was first written for
+https://usenet.blueworldhosting.com/hierarchies/, which runs on SmartOS with
+pkgsrc; the commands use only standard tools, and what differs between
+systems is in the table of step 1.
 
-1. Install `mod_wsgi` and `unidecode` for your Python 3:
+### Choose your locations
 
-    ```sh
-    pkgin -y install py313-ap24-mod_wsgi py313-Unidecode   # SmartOS/pkgsrc
-    apt install libapache2-mod-wsgi-py3 python3-unidecode   # Debian/Ubuntu
-    ```
+The steps below use these names.  Set them in your shell before running the
+commands (the values are examples; any paths work):
 
-2. Create an unprivileged account for the daily download, so that neither
-root nor the web server writes the data it fetches from the Internet.  On
-illumos, cron refuses the jobs of a locked account, so give it "no password"
-status instead (it still cannot log in with a password):
+```sh
+WEB_DIR=/var/www/usenet/hierarchies      # served at https://<your site>/hierarchies/
+DATA_DIR=$WEB_DIR/data                   # generated data, served at /hierarchies/data/ (keep it here)
+APP_DIR=/opt/usenet-hierarchies          # library and sync script, not served
+SYNC_USER=hiersync                       # unprivileged account running the daily sync
+WEB_USER=www-data                        # the account your web server runs as (step 1)
+PYTHON=/usr/bin/python3                  # the Python 3 that mod_wsgi is built for
+SITE=https://usenet.example.org          # your site, without trailing slash
+```
 
-    ```sh
-    groupadd hiersync
-    useradd -g hiersync -c "usenet-hierarchies sync" -d /opt/usenet-hierarchies -s /bin/sh hiersync
-    passwd -N hiersync
-    ```
+`DATA_DIR` must be readable by the web server and writable only by
+`SYNC_USER`, so that neither root nor the web server writes the data
+fetched from the Internet.
 
-    On Linux, a system account works as is:
-    `useradd --system --user-group -d /opt/usenet-hierarchies -s /bin/sh hiersync`.
+### 1. Install the packages
 
-3. Install the files.  Only the `data` directory is writable by `hiersync`;
-`hierarchy-notes.txt` is maintained by hand in this repository, so copy it
-again when it changes:
+Install `mod_wsgi` and `unidecode` for the Python 3 you set as `PYTHON`:
 
-    | Files | Where | Owner |
-    | ----- | ----- | ----- |
-    | `website/index.py`, `style.css`, `favicon.ico` | `/usr/local/www/apache24/data/hierarchies/` | root |
-    | `website/data/*` | `/usr/local/www/apache24/data/hierarchies/data/` | hiersync |
-    | `website/lib/libusenet_hierarchies.py` | `/opt/usenet-hierarchies/lib/` | root |
-    | `website/scripts/sync_usenet_hierarchies.py` | `/opt/usenet-hierarchies/scripts/` | root |
+| System | Packages | `WEB_USER` | Enabling Apache modules |
+| ------ | -------- | ---------- | ----------------------- |
+| Debian, Ubuntu | `apt install apache2 libapache2-mod-wsgi-py3 python3-unidecode` | `www-data` | `a2enmod wsgi rewrite` (then omit `LoadModule` in step 4) |
+| RHEL, AlmaLinux, Rocky | `dnf install httpd python3-mod_wsgi python3-unidecode` (the latter from EPEL) | `apache` | the package loads `mod_wsgi`; `mod_rewrite` is on by default |
+| SmartOS, pkgsrc | `pkgin install apache py313-ap24-mod_wsgi py313-Unidecode` | `www` | `LoadModule` lines as in step 4 |
+| Any, with pip | `$PYTHON -m pip install mod_wsgi unidecode` (needs the Apache development files) | your Apache's `User` | `mod_wsgi-express module-config`, installed with it, prints the `LoadModule` line to use |
 
-    For other paths or another site name, edit `_PATH` in
-    `libusenet_hierarchies.py`, `_WEBSITE` and `_LIBUSENET` in `index.py`, and
-    `URL_LOCAL` and `_LIBUSENET` in `sync_usenet_hierarchies.py`.  The sync
-    script also reads the `USENET_HIERARCHIES_DATA`, `USENET_HIERARCHIES_LIB`
-    and `USENET_HIERARCHIES_URL` environment variables (`mod_wsgi` does not
-    pass `SetEnv` values to `os.environ`, so `index.py` uses the defaults).
+Check that `unidecode` is installed for the right Python:
 
-4. Configure Apache.  The rules of `website/.htaccess` are needed in server
-context when `AllowOverride` is `None`.  At the server level (adjust the
-`LoadModule` path to where your package installed the module):
+```sh
+$PYTHON -c 'import unidecode; print("ok")'
+```
 
-    ```apache
-    LoadModule wsgi_module lib/python3.13/site-packages/mod_wsgi/server/mod_wsgi-py313.so
-    WSGIRestrictEmbedded On
-    WSGIDaemonProcess hierarchies user=www group=www processes=2 threads=4 display-name=%{GROUP} python-path=/opt/usenet-hierarchies/lib
+### 2. Create the sync account
 
-    <Directory "/usr/local/www/apache24/data/hierarchies">
-        Options FollowSymLinks
-        AddDefaultCharset utf-8
-        WSGIProcessGroup hierarchies
-        WSGIApplicationGroup %{GLOBAL}
-    </Directory>
-    <Directory "/usr/local/www/apache24/data/hierarchies/data">
-        Options Indexes
-        AddCharset utf-8 .utf8
-        IndexIgnore *.tmp
-    </Directory>
-    ```
+Create an unprivileged account with no login password, for example:
 
-    And in the `VirtualHost` serving the site:
+```sh
+useradd --system --user-group --home-dir "$APP_DIR" --shell /bin/sh "$SYNC_USER"   # Linux
+```
 
-    ```apache
-    WSGIScriptAlias /hierarchies/index.py /usr/local/www/apache24/data/hierarchies/index.py
-    RewriteEngine on
-    RewriteRule "^/hierarchies$" "/hierarchies/" [R=permanent,L]
-    RewriteRule "^/hierarchies/data/" - [L]
-    RewriteRule "^/hierarchies/$" "/hierarchies/index.py" [PT,L]
-    RewriteRule "^/hierarchies/([^/]+)-hierarchies\.html$" "/hierarchies/index.py?status=$1" [NC,PT,L]
-    RewriteRule "^/hierarchies/([^/]+)\.html$" "/hierarchies/index.py?see=$1" [NC,PT,L]
-    RewriteRule "^/hierarchies/([^/]+)/([^/]+)\.txt$" "/hierarchies/index.py?see=$2&only=$1" [NC,PT,L]
-    ```
+On illumos (SmartOS, OmniOS), create a group and the user with `groupadd` and
+`useradd -g`, then run `passwd -N "$SYNC_USER"`: cron there refuses the jobs
+of a *locked* account, and `-N` sets "no password" instead (the account still
+cannot log in with a password).  On FreeBSD, use `pw useradd`.
 
-    Daemon mode keeps Python out of the Apache worker processes, and
-    `mod_wsgi` reloads the application by itself when `index.py` changes.
-    The `data/` rule must come before the `.txt` one, or
-    `data/hierarchy-notes.txt` would be passed to `index.py`.  Then check the
-    configuration and reload Apache:
+### 3. Install the files
 
-    ```sh
-    apachectl configtest && apachectl graceful
-    ```
+From a checkout of this repository:
 
-    The site already works at this point, with the data from this
-    repository.
+```sh
+mkdir -p "$WEB_DIR" "$DATA_DIR/isc/LOGS" "$APP_DIR/lib" "$APP_DIR/scripts"
+cp website/index.py website/style.css website/favicon.ico "$WEB_DIR/"
+cp website/lib/libusenet_hierarchies.py "$APP_DIR/lib/"
+cp website/scripts/sync_usenet_hierarchies.py "$APP_DIR/scripts/"
+cp website/data/* "$DATA_DIR/"
+chown -R "$SYNC_USER" "$DATA_DIR"
+chmod -R u=rwX,go=rX "$WEB_DIR" "$APP_DIR"
+```
 
-5. Download the current data from ftp.isc.org, including every monthly log
-since May 2003 (about 280 files, a minute or two).  Run it once Apache serves
-the site, as the script also saves the `control.ctl`, `controlperm`,
-`control.conf` and `PGPKEYS` files generated by the site:
+`hierarchy-notes.txt` is maintained by hand in this repository rather than
+downloaded, so copy it to `DATA_DIR` again when it changes.
 
-    ```sh
-    su hiersync -c "/opt/local/bin/python3.13 -I /opt/usenet-hierarchies/scripts/sync_usenet_hierarchies.py --all-logs"
-    ```
+Then make the scripts match your locations.  The defaults are the paths of
+usenet.blueworldhosting.com; change the ones that differ:
 
-6. Refresh the data daily with `hiersync`'s crontab (the script prints
-only on errors).  Give the full path to the Python that `unidecode` was
-installed for, the same version as `mod_wsgi` (`/opt/local/bin/python3.13`
-with pkgsrc, `/usr/bin/python3` on most Linux systems), as cron's `PATH` is
-minimal:
+| Setting | File | Set it to |
+| ------- | ---- | --------- |
+| `_PATH` | `$APP_DIR/lib/libusenet_hierarchies.py` | `DATA_DIR`, with a trailing slash |
+| `_LIBUSENET` | `$WEB_DIR/index.py` and `$APP_DIR/scripts/sync_usenet_hierarchies.py` | `$APP_DIR/lib` |
+| `_WEBSITE` | `$WEB_DIR/index.py` | `SITE` |
+| `URL_LOCAL` | `$APP_DIR/scripts/sync_usenet_hierarchies.py` | `$SITE/hierarchies/index.py` |
 
-    ```
-    17 5 * * * cd /opt/usenet-hierarchies && /opt/local/bin/python3.13 -I /opt/usenet-hierarchies/scripts/sync_usenet_hierarchies.py
-    ```
+The sync script also accepts these as the environment variables
+`USENET_HIERARCHIES_DATA`, `USENET_HIERARCHIES_LIB` and
+`USENET_HIERARCHIES_URL`.  `index.py` does not: `mod_wsgi` does not pass
+Apache's `SetEnv` values to `os.environ`, so edit the file.  To serve the site
+somewhere other than `/hierarchies/`, also change `_SUBDIR`, `_STYLE` and
+`_FAVICON` in `index.py`, and the paths in the rules of step 4.
 
-    Cron mails that output to `hiersync`; to receive it, alias `hiersync`
-    to root or to yourself (with Postfix, add `hiersync: root` to the aliases
-    file and run `postalias` on it).
+### 4. Configure Apache
 
-7. Check that https://your.site/hierarchies/, `/hierarchies/fr.html`,
-`/hierarchies/checkgroups/fr.txt` and `/hierarchies/data/` load.
+The rules of `website/.htaccess` are given here for the server
+configuration, which works whether or not `AllowOverride` is enabled.  Put
+this at the server level (for example in a file under `conf.d/` or
+`conf-available/`), with the `Define` values set to your locations; Apache
+2.4 substitutes `${NAME}` everywhere afterwards:
+
+```apache
+Define HIER_WEB_DIR  /var/www/usenet/hierarchies
+Define HIER_APP_DIR  /opt/usenet-hierarchies
+Define HIER_WEB_USER www-data
+
+# Omit if your system enables the module for you (step 1).
+LoadModule wsgi_module /path/to/mod_wsgi.so
+
+# Daemon mode keeps Python out of the Apache worker processes; mod_wsgi
+# reloads the application by itself when index.py changes.
+WSGIRestrictEmbedded On
+WSGIDaemonProcess hierarchies user=${HIER_WEB_USER} group=${HIER_WEB_USER} processes=2 threads=4 display-name=%{GROUP} python-path=${HIER_APP_DIR}/lib
+
+<Directory "${HIER_WEB_DIR}">
+    Options FollowSymLinks
+    Require all granted
+    AddDefaultCharset utf-8
+    WSGIProcessGroup hierarchies
+    WSGIApplicationGroup %{GLOBAL}
+    # Run index.py however a request reaches it, never serve its source.
+    <Files "index.py">
+        SetHandler wsgi-script
+        Options +ExecCGI
+    </Files>
+</Directory>
+<Directory "${HIER_WEB_DIR}/data">
+    # "Full files are also available" links here.
+    Options Indexes
+    AddCharset utf-8 .utf8
+    IndexIgnore *.tmp
+</Directory>
+```
+
+If the group of `WEB_USER` has another name, change `group=`.  Then, in the
+`VirtualHost` serving your site:
+
+```apache
+# Only if HIER_WEB_DIR is not hierarchies/ under the DocumentRoot:
+Alias /hierarchies/ "${HIER_WEB_DIR}/"
+
+RewriteEngine on
+RewriteRule "^/hierarchies$" "/hierarchies/" [R=permanent,L]
+RewriteRule "^/hierarchies/data/" - [L]
+RewriteRule "^/hierarchies/$" "/hierarchies/index.py" [PT,L]
+RewriteRule "^/hierarchies/([^/]+)-hierarchies\.html$" "/hierarchies/index.py?status=$1" [NC,PT,L]
+RewriteRule "^/hierarchies/([^/]+)\.html$" "/hierarchies/index.py?see=$1" [NC,PT,L]
+RewriteRule "^/hierarchies/([^/]+)/([^/]+)\.txt$" "/hierarchies/index.py?see=$2&only=$1" [NC,PT,L]
+```
+
+`index.py` is run through the `SetHandler` above rather than with
+`WSGIScriptAlias`: combined with the `Alias`, a `WSGIScriptAlias` for
+`index.py` is never reached, and Apache would serve the source of `index.py`
+instead of running it.  The `data/` rule must come before the `.txt` one, or
+`data/hierarchy-notes.txt` would be passed to `index.py`.  Check the
+configuration and reload Apache (`apachectl` may be called `apache2ctl`,
+or be replaced by `systemctl reload apache2` or `httpd`):
+
+```sh
+apachectl configtest && apachectl graceful
+```
+
+The site already works at this point, with the data from this repository.
+
+### 5. Download the current data
+
+As `SYNC_USER`, download the data from ftp.isc.org, including every monthly
+log since May 2003 (about 280 files, a minute or two).  Do it once Apache
+serves the site: the script also saves the `control.ctl`, `controlperm`,
+`control.conf` and `PGPKEYS` files that the site generates.
+
+```sh
+su "$SYNC_USER" -c "$PYTHON -I $APP_DIR/scripts/sync_usenet_hierarchies.py --all-logs"
+```
+
+### 6. Refresh the data daily
+
+Add a line like this one to `SYNC_USER`'s crontab (`crontab -e` as that
+user), with your real paths: cron does not know the shell variables above,
+and its `PATH` is minimal, so give the full path of `PYTHON`.
+
+```
+17 5 * * * cd /opt/usenet-hierarchies && /usr/bin/python3 -I /opt/usenet-hierarchies/scripts/sync_usenet_hierarchies.py
+```
+
+The script prints only on errors, and cron mails that output to
+`SYNC_USER`.  To receive it, alias `SYNC_USER` to root or to yourself in your
+mail system's aliases file (then run `newaliases`, or `postalias` with
+Postfix).
+
+### 7. Check the site
+
+These pages should all load:
+
+```sh
+for p in "" fr.html checkgroups/fr.txt data/; do
+    curl -s -o /dev/null -w "%{http_code} /hierarchies/$p\n" "$SITE/hierarchies/$p"
+done
+```
 
 
 ## Support

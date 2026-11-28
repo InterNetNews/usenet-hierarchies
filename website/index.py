@@ -136,9 +136,9 @@ _SOURCE = (
     " originally created and maintained by Julien \u00c9LIE</a>.  If you'd like"
     " to mirror this site, you can find the code at"
     ' <a href="https://github.com/jrehmer/usenet-hierarchies">'
-    "https://github.com/jrehmer/usenet-hierarchies</a>.</em><br>\n<em>Much"
-    " appreciation to Julien for producing the original site, and all his"
-    " efforts to make Usenet a better place.</em></p>\n"
+    "https://github.com/jrehmer/usenet-hierarchies</a>.</em><br>\n<em><strong>"
+    "Much appreciation to Julien for producing the original site, and all his"
+    " efforts to make Usenet a better place.</strong></em></p>\n"
 )
 
 

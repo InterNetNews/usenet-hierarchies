@@ -84,7 +84,7 @@ _UPDATE = (
     "<p><em>If you know a hierarchy which is not listed in these pages or if"
     " you have more up-to-date information about an existing hierarchy, please"
     " send a mail to"
-    ' <a href="mailto:usenet-config@isc.org">usenet-config@isc.org</a>'
+    ' <a href="mailto:usenet@blueworldhosting.com">usenet@blueworldhosting.com</a>'
     " or post to"
     ' <a href="news:news.admin.hierarchies">news.admin.hierarchies</a>'
     " so that these pages can be updated.</em></p>\n"
@@ -164,6 +164,16 @@ def _html_begin(title):
         + title
         + '''</title>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// Apply the saved light/dark choice before the page is drawn (no flash).
+try {
+  var theme = localStorage.getItem("theme");
+  if (theme === "light" || theme === "dark") {
+    document.documentElement.dataset.theme = theme;
+  }
+} catch (e) {}
+</script>
 <link rel="stylesheet" href="'''
         + _STYLE
         + '''" type="text/css">
@@ -176,6 +186,8 @@ def _html_begin(title):
 <h1 id="top">"""
         + title
         + '''</h1>
+<p class="theme-bar" id="theme-switch" hidden><button type="button"
+class="theme-switch">Light mode</button></p>
 <p class="navigation">
 <a href="'''
         + _SUBDIR
@@ -235,6 +247,34 @@ def _html_begin(title):
         )
         + """">Miscellaneous notes</a>
 </p>
+<script>
+// Light/dark switch: without a saved choice the system setting applies.
+(function () {
+  var root = document.documentElement;
+  var wrap = document.getElementById("theme-switch");
+  var button = wrap.querySelector("button");
+  var systemLight = window.matchMedia("(prefers-color-scheme: light)");
+  function current() {
+    return root.dataset.theme || (systemLight.matches ? "light" : "dark");
+  }
+  function label() {
+    button.textContent = current() === "light" ? "Dark mode" : "Light mode";
+  }
+  button.addEventListener("click", function () {
+    var next = current() === "light" ? "dark" : "light";
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch (e) {}
+    label();
+  });
+  if (systemLight.addEventListener) {
+    systemLight.addEventListener("change", label);
+  }
+  label();
+  wrap.hidden = false;
+})();
+</script>
 """
     )
     return answer

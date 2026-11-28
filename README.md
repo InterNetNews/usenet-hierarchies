@@ -22,6 +22,41 @@ http://usenet.trigofacile.com/hierarchies/; this repository carries it on,
 ported to Python 3.
 
 
+## Changes since the original
+
+Highlights of what changed in the web site since Julien ÉLIE's last version:
+
+- **Python 3.**  The site and its sync script run on Python 3 (tested with
+3.9 and 3.13) instead of Python 2.  The generated newsgroup lists and
+changelog are byte-identical to those of the Python 2 version (each line of
+the ISC newsgroups file keeps its own charset, and old logs their raw
+bytes), and `hierarchies.xml` holds the same data.
+
+- **Security.**  Query parameters are fully escaped (the `see` parameter
+allowed injecting HTML into links), and the install guide runs `index.py`
+in a way that can never serve its source.
+
+- **Robustness.**  Generated files are written to a temporary file and then
+renamed, so the site never reads a partial file; the daily sync no longer
+fails on the first day of a month, before that month's log exists; an
+unknown `controlstyle` no longer causes an error.
+
+- **Simpler mirroring.**  The sync script downloads directly from
+ftp.isc.org (no local rsync mirror needed), `--all-logs` fetches the full
+history since 2003 to seed a new mirror, and paths can be set with
+environment variables.  See the [Quick Install Guide](#quick-install-guide),
+which works on any Unix-like system.
+
+- **New look.**  The pages look like a text-mode newsreader: a dark
+"phosphor terminal" mode and a light "paper" mode, with a switch between
+them (by default, the visitor's system setting applies).  The pages also
+fit phone screens, and print in black on white.
+
+- **This mirror.**  Links, the contact address and the footer point to
+https://usenet.blueworldhosting.com/hierarchies/ and this repository, with
+credit to the original site.
+
+
 ## Requirements
 
 To run the web site (see [`website/README.md`](website/README.md) for

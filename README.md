@@ -47,6 +47,13 @@ history since 2003 to seed a new mirror, and paths can be set with
 environment variables.  See the [Quick Install Guide](#quick-install-guide),
 which works on any Unix-like system.
 
+- **Local hierarchies.**  A site can list hierarchies that ISC does not,
+and replace what ISC says about a hierarchy, with its own `control.ctl`,
+`PGPKEYS` and `newsgroups` files.  The site no longer depends on ISC either:
+when ftp.isc.org cannot be reached, the daily sync keeps the copies it
+downloaded last and still applies the local files, and `--no-isc` builds the
+site without ISC at all.  See [Local hierarchies](#local-hierarchies).
+
 - **New look.**  The pages look like a text-mode newsreader: a dark
 "phosphor terminal" mode and a light "paper" mode, with a switch between
 them (by default, the visitor's system setting applies).  The pages also
@@ -72,7 +79,8 @@ written for Apache.)
 generate the ASCII list of newsgroups.
 
 - Outgoing HTTPS access to ftp.isc.org, from which the data is downloaded
-daily, and cron to schedule it.
+daily, and cron to schedule it.  (Without ISC, the site can run from local
+files: see [Local hierarchies](#local-hierarchies).)
 
 
 ## Quick Install Guide
@@ -271,6 +279,76 @@ for p in "" fr.html checkgroups/fr.txt data/; do
     curl -s -o /dev/null -w "%{http_code} /hierarchies/$p\n" "$SITE/hierarchies/$p"
 done
 ```
+
+
+## Local hierarchies
+
+ISC's files are the shared list of Usenet hierarchies, but a site may need
+to list a hierarchy that ISC does not (a private one, for instance), to
+correct an entry, or to carry on if ISC stops maintaining the list.  For
+that, put files of your own in `DATA_DIR/local/`, in the same formats as the
+files of ISC.  Each is optional:
+
+| File | Format | Gives |
+| ---- | ------ | ----- |
+| `local/control.ctl` | entries of [`control.ctl`](https://ftp.isc.org/pub/usenet/CONFIG/control.ctl) | status, description, contact, URL, admin group, and the rules for control articles |
+| `local/PGPKEYS` | entries of [`PGPKEYS`](https://ftp.isc.org/pub/pgpcontrol/PGPKEYS) | the PGP key that signs the control articles |
+| `local/newsgroups` | lines of [`newsgroups`](https://ftp.isc.org/pub/usenet/CONFIG/newsgroups), in UTF-8 | the newsgroups and their descriptions |
+
+An entry in a local file **replaces** the entry for the same hierarchy in
+the matching ISC file; the other files of ISC still apply to it.  So a local
+`control.ctl` entry for a hierarchy replaces its ISC `control.ctl` entry,
+but its key still comes from ISC's `PGPKEYS` unless `local/PGPKEYS` has one
+too.  The key's user ID appears in both files (in the `verify-` rules of
+`control.ctl`), so give a new key in both.  Hierarchies that are in no ISC
+file are added.
+
+For example, a private hierarchy `bwh.*`:
+
+```
+## BWH (*PRIVATE* -- BlueWorldHosting private hierarchy)
+# Contact: usenet@blueworldhosting.com
+# URL: https://usenet.blueworldhosting.com/
+# Admin group: bwh.admin
+newgroup:usenet@blueworldhosting.com:bwh.*:doit
+rmgroup:usenet@blueworldhosting.com:bwh.*:doit
+```
+
+with its newsgroups in `local/newsgroups`, a newsgroup per line, then a tab
+(or spaces) and its description:
+
+```
+bwh.admin	Administration of the BWH hierarchy
+bwh.general	General discussion
+```
+
+- **`control.ctl`.**  Each entry begins with `## NAME (description)` or
+`## NAME (*STATUS* -- description)`, where the status is one of those of
+ISC: `PRIVATE`, `LOCAL`, `RESERVED`, `DEFUNCT` or `HISTORIC`.  Without a
+status, the site shows the hierarchy as managed (or PGP-managed if it has a
+key).  Lines before the first entry, and `## ` lines with lowercase letters
+(such as a title), are comments.
+
+- **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name
+of the hierarchy, `Key User ID:` and the key block, as in ISC's file.
+
+- **`newsgroups`.**  The local file lists *all* the newsgroups of each
+hierarchy it mentions: they replace ISC's newsgroups of that hierarchy.
+Blank lines and lines beginning with `#` are comments.
+
+The files must be readable by `SYNC_USER`.  They are served with the rest of
+`data/` (at `/hierarchies/data/local/`), so put nothing private in them;
+the generated `control.ctl` and other files mention them.  The site picks
+up changes at the next sync; to see them at once, run the sync as in step 5,
+without `--all-logs`.
+
+**If ISC is unreachable**, the sync keeps the copies it downloaded last,
+still builds the site with the local files, then lists what it could not
+download and exits with status 1 (so cron mails you).  **If ISC is gone for
+good**, add `--no-isc` to the cron line: the sync then downloads nothing,
+and the site is built from the last copies of ISC's files and the local
+files.  A new site can also run from local files only, with `--no-isc` and
+no ISC data at all.
 
 
 ## Support

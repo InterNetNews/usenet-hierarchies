@@ -933,8 +933,16 @@ def application(environ, start_response):
         if hierlist == ["ALL"]:
             answer += (
                 "## Generated at <" + _WEBSITE + _SUBDIR + ">.\n"
-                "## Based on <https://ftp.isc.org/pub/usenet/CONFIG/>.\n\n"
+                "## Based on <https://ftp.isc.org/pub/usenet/CONFIG/>.\n"
             )
+            if os.path.isdir(libusenet_hierarchies._LOCAL):
+                answer += (
+                    "## With the local files at <"
+                    + _WEBSITE
+                    + _SUBDIR
+                    + "data/local/>.\n"
+                )
+            answer += "\n"
             hierlist = sorted(dictionary.keys())
         if only == "control":
             for item in hierlist:

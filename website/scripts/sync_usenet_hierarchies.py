@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 #
 # Download information from ftp.isc.org about Usenet hierarchies
-# (newsgroups with their descriptions, rules for control articles, PGP keys).
+# (newsgroups with their descriptions, rules for control articles, PGP keys),
+# apply the site's local files over it (data/local/, see website/README.md),
+# and generate the data of the web site.
 #
 # This script is used to generate the web pages at:
 #   https://usenet.blueworldhosting.com/hierarchies/
@@ -122,15 +124,38 @@ parser.add_argument(
     action="store_true",
     help="download every monthly log from ftp.isc.org (to seed a new mirror)",
 )
+parser.add_argument(
+    "--no-isc",
+    action="store_true",
+    help="download nothing from ftp.isc.org: build the site from the copies"
+    " downloaded last and the local files (data/local/)",
+)
 args = parser.parse_args()
+
+# Downloads from ftp.isc.org that failed.  The copies downloaded last are
+# kept and used instead, so that the local files are still applied while
+# ISC is unreachable (or gone); the failures are reported, and the script
+# exits with status 1, once the site is built.
+failures = []
+
+
+def _fetch_isc(url, path):
+    """Download a file from ftp.isc.org; return whether it worked."""
+    try:
+        _fetch(url, path)
+        return True
+    except (urllib.error.URLError, OSError) as e:
+        failures.append(url + ": " + str(e))
+        return False
+
 
 os.makedirs(libusenet_hierarchies._LOGS, exist_ok=True)
 
-if not rsync:
-    _fetch(URL_ISC_CONTROL + "PGPKEYS", libusenet_hierarchies._PGPKEYS)
-    _fetch(URL_ISC_CONFIG + "control.ctl", libusenet_hierarchies._CONTROL)
+if not rsync and not args.no_isc:
+    _fetch_isc(URL_ISC_CONTROL + "PGPKEYS", libusenet_hierarchies._PGPKEYS)
+    _fetch_isc(URL_ISC_CONFIG + "control.ctl", libusenet_hierarchies._CONTROL)
     # Save bandwidth with the bz2 compressed file.
-    _fetch(
+    newsgroups_fetched = _fetch_isc(
         URL_ISC_CONFIG + "newsgroups.bz2",
         libusenet_hierarchies._NEWSGROUPS + ".bz2",
     )
@@ -149,24 +174,70 @@ if not rsync:
             logs = [today, yesterday]
 
         for log in logs:
+            url = URL_ISC_CONFIG + "LOGS/log." + log
             try:
                 _fetch(
-                    URL_ISC_CONFIG + "LOGS/log." + log,
+                    url,
                     os.path.join(libusenet_hierarchies._LOGS, "log." + log),
                 )
             except urllib.error.HTTPError as e:
                 # The log of a new month does not exist until its first
                 # control message has been processed.
                 if e.code != 404:
-                    raise
+                    failures.append(url + ": " + str(e))
+            except (urllib.error.URLError, OSError) as e:
+                failures.append(url + ": " + str(e))
 
-    tmp_path = libusenet_hierarchies._NEWSGROUPS + ".tmp"
-    with bz2.open(libusenet_hierarchies._NEWSGROUPS + ".bz2", "rb") as src:
-        with open(tmp_path, "wb") as dst:
-            shutil.copyfileobj(src, dst)
-    os.replace(tmp_path, libusenet_hierarchies._NEWSGROUPS)
+    if newsgroups_fetched:
+        tmp_path = libusenet_hierarchies._NEWSGROUPS + ".tmp"
+        with bz2.open(
+            libusenet_hierarchies._NEWSGROUPS + ".bz2", "rb"
+        ) as src:
+            with open(tmp_path, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+        os.replace(tmp_path, libusenet_hierarchies._NEWSGROUPS)
 
 
+if parse:
+    # The files of ISC with the local files applied over them, and the
+    # hierarchy notes.
+    dictionary = libusenet_hierarchies._build_dictionary()
+
+    libusenet_hierarchies._dict2xml(
+        dictionary, libusenet_hierarchies._DATABASE
+    )
+
+    libusenet_hierarchies._write_pretty_logs(
+        libusenet_hierarchies._PRETTYLOGS, libusenet_hierarchies._LOGS
+    )
+
+
+if descriptions:
+    ascii_tmp = libusenet_hierarchies._NEWSGROUPS_ASCII + ".tmp"
+    utf8_tmp = libusenet_hierarchies._NEWSGROUPS_UTF8 + ".tmp"
+
+    # Convert to UTF-8 the descriptions written with various encodings.
+    # The file of ISC is read as bytes, as each line has its own charset;
+    # the local file is in UTF-8.
+    with open(
+        ascii_tmp, "w", encoding="ascii", errors="replace", newline=""
+    ) as newsgroups_ascii, open(
+        utf8_tmp, "w", encoding="utf-8", newline=""
+    ) as newsgroups_utf8:
+        for line, local in libusenet_hierarchies._newsgroups_lines():
+            group = line.split(b"\t")[0].decode("ascii", "replace")
+            text = line.decode(
+                "utf-8" if local else _charset(group), "replace"
+            )
+            newsgroups_ascii.write(unidecode.unidecode(text))
+            newsgroups_utf8.write(text)
+
+    os.replace(ascii_tmp, libusenet_hierarchies._NEWSGROUPS_ASCII)
+    os.replace(utf8_tmp, libusenet_hierarchies._NEWSGROUPS_UTF8)
+
+
+# Last, so that they include today's changes (local files included): the
+# web site builds them from the database and descriptions generated above.
 if download:
     for query, name in [
         ("?see=ALL&only=control&controlstyle=cnews", "controlperm"),
@@ -184,49 +255,12 @@ if download:
             print("Cannot download " + name + ": " + str(e), file=sys.stderr)
 
 
-if parse:
-    dictionary = dict()
-    dictionary = libusenet_hierarchies._parse_control(
-        libusenet_hierarchies._CONTROL, dictionary
+if failures:
+    print(
+        "Cannot download from ftp.isc.org; the copies downloaded last were"
+        " used instead:",
+        file=sys.stderr,
     )
-
-    dictionary = libusenet_hierarchies._parse_pgpkeys(
-        libusenet_hierarchies._PGPKEYS, dictionary
-    )
-
-    dictionary = libusenet_hierarchies._parse_newsgroups(
-        libusenet_hierarchies._NEWSGROUPS, dictionary
-    )
-
-    dictionary = libusenet_hierarchies._parse_hierarchy_notes(
-        libusenet_hierarchies._HIERARCHY_NOTES, dictionary
-    )
-
-    libusenet_hierarchies._dict2xml(
-        dictionary, libusenet_hierarchies._DATABASE
-    )
-
-    libusenet_hierarchies._write_pretty_logs(
-        libusenet_hierarchies._PRETTYLOGS, libusenet_hierarchies._LOGS
-    )
-
-
-if descriptions:
-    ascii_tmp = libusenet_hierarchies._NEWSGROUPS_ASCII + ".tmp"
-    utf8_tmp = libusenet_hierarchies._NEWSGROUPS_UTF8 + ".tmp"
-
-    # Convert to UTF-8 the descriptions written with various encodings.
-    # The file is read as bytes, as each line has its own charset.
-    with open(libusenet_hierarchies._NEWSGROUPS, "rb") as newsgroups, open(
-        ascii_tmp, "w", encoding="ascii", errors="replace", newline=""
-    ) as newsgroups_ascii, open(
-        utf8_tmp, "w", encoding="utf-8", newline=""
-    ) as newsgroups_utf8:
-        for line in newsgroups:
-            group = line.split(b"\t")[0].decode("ascii", "replace")
-            text = line.decode(_charset(group), "replace")
-            newsgroups_ascii.write(unidecode.unidecode(text))
-            newsgroups_utf8.write(text)
-
-    os.replace(ascii_tmp, libusenet_hierarchies._NEWSGROUPS_ASCII)
-    os.replace(utf8_tmp, libusenet_hierarchies._NEWSGROUPS_UTF8)
+    for failure in failures:
+        print("  " + failure, file=sys.stderr)
+    sys.exit(1)

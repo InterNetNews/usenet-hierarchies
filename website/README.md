@@ -52,7 +52,9 @@ as a cron job.  This script downloads information from
 [ftp.isc.org](https://ftp.isc.org/pub/usenet/CONFIG/) about Usenet
 hierarchies: newsgroups with their descriptions, rules for processing control
 articles, and PGP keys.  The files will be downloaded into the paths specified
-in `libusenet_hierarchies.py`, and then be processed.
+in `libusenet_hierarchies.py`, and then be processed, with the site's own
+files in `data/local/` (if any) applied over them: see [Local
+hierarchies](../README.md#local-hierarchies) in the top-level README.
 
 - Put in your web directory `index.py`, a script which generates an HTML page
 in response to an HTTP request.  It should be part of your web pages along

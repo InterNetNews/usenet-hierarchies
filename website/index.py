@@ -18,6 +18,28 @@ import sys
 import time
 import urllib.parse
 
+
+# mod_wsgi 4.9.x closes environ["wsgi.errors"] at the end of each request, but
+# its log buffer always reports closed=False, so when the TextIOWrapper around
+# it is freed, Python calls close() again, the flush raises "log object has
+# expired", and Python 3.13+ logs that as "Exception ignored in" (two
+# error_log lines per request).  Drop only that case; anything else
+# unraisable still goes to the default hook.  Harmless without mod_wsgi.
+def _unraisablehook(unraisable, _default=sys.__unraisablehook__):
+    try:
+        expired_log = (
+            isinstance(unraisable.exc_value, RuntimeError)
+            and str(unraisable.exc_value) == "log object has expired"
+            and unraisable.object.name == "<wsgi.errors>"
+        )
+    except Exception:
+        expired_log = False
+    if not expired_log:
+        _default(unraisable)
+
+
+sys.unraisablehook = _unraisablehook
+
 # URL and paths to customize, to fit your configuration.
 _WEBSITE = "https://usenet.blueworldhosting.com"
 _FAVICON = "/hierarchies/favicon.ico"

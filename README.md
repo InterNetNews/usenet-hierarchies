@@ -39,7 +39,9 @@ in a way that can never serve its source.
 - **Robustness.**  Generated files are written to a temporary file and then
 renamed, so the site never reads a partial file; the daily sync no longer
 fails on the first day of a month, before that month's log exists; an
-unknown `controlstyle` no longer causes an error.
+unknown `controlstyle` no longer causes an error; with mod_wsgi 4.9 and
+Python 3.13, the Apache error log no longer gets a spurious "log object
+has expired" report for every request.
 
 - **Simpler mirroring.**  The sync script downloads directly from
 ftp.isc.org (no local rsync mirror needed), `--all-logs` fetches the full

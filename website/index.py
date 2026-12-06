@@ -7,7 +7,7 @@
 # Original version written in 2007, and maintained since then by Julien ÉLIE.
 #
 # Github repository to view the latest source code and report possible issues:
-#   https://github.com/jrehmer/usenet-hierarchies/
+#   https://github.com/InterNetNews/usenet-hierarchies/
 #
 # SPDX-License-Identifier: MIT
 
@@ -150,15 +150,16 @@ _SOURCE = (
     " control messages</a>.</em><br>\n<em>Those external data are used to"
     " generate this web site.  To report an issue about the generation, please"
     " use the"
-    ' <a href="https://github.com/jrehmer/usenet-hierarchies/issues">issue'
-    " tracker on GitHub</a>.</em><br>\n<em>You might also want to read"
+    ' <a href="https://github.com/InterNetNews/usenet-hierarchies/issues">'
+    "issue tracker on GitHub</a>.</em><br>\n<em>You might also want to read"
     ' <a href="https://www.eyrie.org/~eagle/faqs/usenet-hier.html">the Usenet'
     " hierarchy administration FAQ</a>.</em><br>\n<em>This is a mirror of"
     ' <a href="http://usenet.trigofacile.com/hierarchies/">the site'
     " originally created and maintained by Julien \u00c9LIE</a>.  If you'd like"
     " to mirror this site, you can find the code at"
-    ' <a href="https://github.com/jrehmer/usenet-hierarchies">'
-    "https://github.com/jrehmer/usenet-hierarchies</a>.</em><br>\n<em><strong>"
+    ' <a href="https://github.com/InterNetNews/usenet-hierarchies">'
+    "https://github.com/InterNetNews/usenet-hierarchies</a>.</em><br>\n"
+    "<em><strong>"
     "Much appreciation to Julien for producing the original site, and all his"
     " efforts to make Usenet a better place.</strong></em></p>\n"
 )
@@ -533,7 +534,7 @@ def _page_list_hierarchies(dictionary, status):
                     beginPar = True
                 line = line.replace(
                     "opening an issue at",
-                    '<a href="https://github.com/jrehmer/'
+                    '<a href="https://github.com/InterNetNews/'
                     + 'usenet-hierarchies/issues">opening an issue</a>.',
                 )
                 line = line.replace(
@@ -556,7 +557,7 @@ def _page_list_hierarchies(dictionary, status):
                     "<https://raw.githubusercontent.com/Julien-Elie/"
                     + "usenet-hierarchies/main/nas/data/hierarchies/"
                     + "Description>",
-                    '<a href="https://raw.githubusercontent.com/jrehmer/'
+                    '<a href="https://raw.githubusercontent.com/InterNetNews/'
                     + "usenet-hierarchies/main/nas/data/hierarchies/"
                     + 'Description">a merged list of hierarchies</a>',
                 )

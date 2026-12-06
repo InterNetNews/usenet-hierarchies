@@ -356,17 +356,17 @@ no ISC data at all.
 ## Support
 
 To report an issue or ask a question, please use the [issue tracker on
-GitHub](https://github.com/jrehmer/usenet-hierarchies/issues).
+GitHub](https://github.com/InterNetNews/usenet-hierarchies/issues).
 
 
 ## Source Repository
 
 These projects are maintained using Git.  You can
 access the current source on the [web interface of
-GitHub](https://github.com/jrehmer/usenet-hierarchies/) or by cloning the
+GitHub](https://github.com/InterNetNews/usenet-hierarchies/) or by cloning the
 repository at:
 
-https://github.com/jrehmer/usenet-hierarchies.git
+https://github.com/InterNetNews/usenet-hierarchies.git
 
 When contributing modifications, either patches or Git pull requests are
 welcome.

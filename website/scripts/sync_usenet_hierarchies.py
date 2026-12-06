@@ -12,7 +12,7 @@
 # Original version written in 2007, and maintained since then by Julien ÉLIE.
 #
 # Github repository to view the latest source code and report possible issues:
-#   https://github.com/jrehmer/usenet-hierarchies/
+#   https://github.com/InterNetNews/usenet-hierarchies/
 #
 # SPDX-License-Identifier: MIT
 

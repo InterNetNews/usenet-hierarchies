@@ -173,7 +173,9 @@ The sync script also accepts these as the environment variables
 `USENET_HIERARCHIES_URL`.  `index.py` does not: `mod_wsgi` does not pass
 Apache's `SetEnv` values to `os.environ`, so edit the file.  To serve the site
 somewhere other than `/hierarchies/`, also change `_SUBDIR`, `_STYLE` and
-`_FAVICON` in `index.py`, and the paths in the rules of step 4.
+`_FAVICON` in `index.py`, and the paths in the rules of step 4.  The name
+shown in the title bar and browser tab of every page is `_SITE_NAME` in
+`index.py`.
 
 ### 4. Configure Apache
 

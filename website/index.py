@@ -46,6 +46,9 @@ _FAVICON = "/hierarchies/favicon.ico"
 _STYLE = "/hierarchies/style.css"
 _SUBDIR = "/hierarchies/"
 
+# Name of the site, shown in the title bar and the browser tab of every page.
+_SITE_NAME = "Usenet Hierarchy Directory"
+
 # Enable if URL rewriting is on.
 _REWRITEURL = True
 
@@ -185,6 +188,8 @@ def _html_begin(title):
 <head>
 <title>"""
         + title
+        + " \u00b7 "
+        + html.escape(_SITE_NAME)
         + '''</title>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -206,7 +211,11 @@ try {
 <meta name="robots" content="index, follow, all">
 </head>
 <body>
-<h1 id="top">"""
+<h1 id="top"><a class="site-name" href=\""""
+        + _SUBDIR
+        + '">'
+        + html.escape(_SITE_NAME)
+        + "</a> :: "
         + title
         + '''</h1>
 <p class="theme-bar" id="theme-switch" hidden><button type="button"

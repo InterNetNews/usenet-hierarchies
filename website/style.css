@@ -117,9 +117,19 @@ h1 {
   text-shadow: none;
 }
 
-h1::before {
-  content: "usenet-hierarchies :: ";
+/* Name of the site, before the page title. */
+h1 a.site-name,
+h1 a.site-name:visited {
   font-weight: normal;
+  color: inherit;
+  text-decoration: none;
+}
+
+h1 a.site-name:hover,
+h1 a.site-name:focus-visible {
+  color: inherit;
+  background-color: transparent;
+  text-decoration: underline;
 }
 
 h1::after {

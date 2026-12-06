@@ -10,7 +10,7 @@
 # Original version written in 2007, and maintained since then by Julien ÉLIE.
 #
 # Github repository to view the latest source code and report possible issues:
-#   https://github.com/jrehmer/usenet-hierarchies/
+#   https://github.com/InterNetNews/usenet-hierarchies/
 #
 # SPDX-License-Identifier: MIT
 
@@ -37,7 +37,7 @@ _NEWSGROUPS = os.path.join(_PATH, "isc/newsgroups")
 # https://ftp.isc.org/pub/usenet/CONFIG/LOGS/
 _LOGS = os.path.join(_PATH, "isc/LOGS/")
 
-# https://github.com/jrehmer/usenet-hierarchies/tree/main/website/data
+# https://github.com/InterNetNews/usenet-hierarchies/tree/main/website/data
 _HIERARCHY_NOTES = os.path.join(_PATH, "hierarchy-notes.txt")
 
 # Local files, maintained by hand by the site's administrator, in the same

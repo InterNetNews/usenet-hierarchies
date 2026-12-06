@@ -18,7 +18,7 @@
 # Julien ÉLIE.
 #
 # Github repository to view the latest source code and report possible issues:
-#   https://github.com/jrehmer/usenet-hierarchies/
+#   https://github.com/InterNetNews/usenet-hierarchies/
 #
 # SPDX-License-Identifier: MIT
 
@@ -47,7 +47,7 @@ NAS_NEWSGROUPS_STATUS = os.path.join(DATANEWSGROUPSPATH, "Status")
 
 # Local path to external data (usually downloaded from ftp.isc.org for
 # control.ctl and PGPKEYS, or reformatted from ftp.isc.org and made available
-# at https://github.com/jrehmer/usenet-hierarchies/tree/main/website/data
+# at https://github.com/InterNetNews/usenet-hierarchies/tree/main/website/data
 # for changelog and UTF-8 descriptions.
 DATAISCPATH = "/home/news/nas/data/isc"
 

@@ -150,9 +150,22 @@ def _update_dict(dictionary, d):
     return dictionary
 
 
+# Control characters that XML 1.0 does not allow (all but tab, newline and
+# carriage return).  A data file may contain some; they are left out of the
+# database, which could not be read back otherwise.
+_XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
 def _dict2xml(dictionary, doc_path):
-    """Convert a dictionary to an XML document."""
+    """Convert a dictionary to an XML document.
+
+    The new document replaces doc_path only if it can be read back with
+    _xml2dict; otherwise doc_path is left as it is, and the error raised."""
     doc = Document()
+
+    def text(value):
+        return doc.createTextNode(_XML_INVALID.sub("", value))
+
     # <usenet>
     root = doc.createElement("usenet")
     # Sort the XML document by hierarchy.
@@ -163,7 +176,7 @@ def _dict2xml(dictionary, doc_path):
         node_hier = doc.createElement("hierarchy")
         # <name>
         node = doc.createElement("name")
-        node.appendChild(doc.createTextNode(hierarchy))
+        node.appendChild(text(hierarchy))
         node_hier.appendChild(node)
         # </name>
         information = dictionary[hierarchy]
@@ -171,31 +184,36 @@ def _dict2xml(dictionary, doc_path):
             # key is a string (the name of an attribute).
             for item in information[key]:
                 # item is an element of the attribute value.
+                # An empty value (such as the description of "## FOO ()"
+                # in a local control.ctl) is left out: _xml2dict cannot read
+                # an empty element.
+                if key != "control" and not _XML_INVALID.sub("", item).strip():
+                    continue
                 # <attribute>
                 node = doc.createElement(key)
                 if key == "control":
                     # <message>
                     node2 = doc.createElement("message")
-                    node2.appendChild(doc.createTextNode(item[0]))
+                    node2.appendChild(text(item[0]))
                     node.appendChild(node2)
                     # </message>
                     # <sender>
                     node2 = doc.createElement("sender")
-                    node2.appendChild(doc.createTextNode(item[1]))
+                    node2.appendChild(text(item[1]))
                     node.appendChild(node2)
                     # </sender>
                     # <newsgroups>
                     node2 = doc.createElement("newsgroups")
-                    node2.appendChild(doc.createTextNode(item[2]))
+                    node2.appendChild(text(item[2]))
                     node.appendChild(node2)
                     # </newsgroups>
                     # <action>
                     node2 = doc.createElement("action")
-                    node2.appendChild(doc.createTextNode(item[3]))
+                    node2.appendChild(text(item[3]))
                     node.appendChild(node2)
                     # </action>
                 else:
-                    node.appendChild(doc.createTextNode(item))
+                    node.appendChild(text(item))
                 node_hier.appendChild(node)
                 # </attribute>
         root.appendChild(node_hier)
@@ -209,6 +227,13 @@ def _dict2xml(dictionary, doc_path):
     tmp_path = doc_path + ".tmp"
     with open(tmp_path, "wb") as doc_file:
         doc_file.write(doc.toprettyxml(" ", "\n", "utf-8"))
+    # Read the new database back before it replaces the old one: the web
+    # site cannot serve any page from a database it cannot read.
+    try:
+        _xml2dict(tmp_path)
+    except Exception:
+        os.remove(tmp_path)
+        raise
     os.replace(tmp_path, doc_path)
 
 
@@ -531,8 +556,9 @@ def _parse_newsgroups(lines, dictionary):
             if prev:
                 hierarchies.append(prev)
             prev = hierarchy
-    # The last hierarchy.
-    hierarchies.append(prev)
+    # The last hierarchy (none if there are no newsgroups at all).
+    if prev:
+        hierarchies.append(prev)
     d = dict()
     for h in hierarchies:
         d[h] = dict()

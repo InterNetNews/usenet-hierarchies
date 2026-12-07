@@ -138,6 +138,10 @@ args = parser.parse_args()
 # exits with status 1, once the site is built.
 failures = []
 
+# Whether the files of ISC and the local files gave no hierarchy at all (none
+# could be read): the site is then left as it is.
+nothing_parsed = False
+
 
 def _fetch_isc(url, path):
     """Download a file from ftp.isc.org; return whether it worked."""
@@ -203,16 +207,19 @@ if parse:
     # hierarchy notes.
     dictionary = libusenet_hierarchies._build_dictionary()
 
-    libusenet_hierarchies._dict2xml(
-        dictionary, libusenet_hierarchies._DATABASE
-    )
+    if dictionary:
+        libusenet_hierarchies._dict2xml(
+            dictionary, libusenet_hierarchies._DATABASE
+        )
+    else:
+        nothing_parsed = True
 
     libusenet_hierarchies._write_pretty_logs(
         libusenet_hierarchies._PRETTYLOGS, libusenet_hierarchies._LOGS
     )
 
 
-if descriptions:
+if descriptions and not nothing_parsed:
     ascii_tmp = libusenet_hierarchies._NEWSGROUPS_ASCII + ".tmp"
     utf8_tmp = libusenet_hierarchies._NEWSGROUPS_UTF8 + ".tmp"
 
@@ -255,6 +262,13 @@ if download:
             print("Cannot download " + name + ": " + str(e), file=sys.stderr)
 
 
+if nothing_parsed:
+    print(
+        "No hierarchy found in the files of ISC nor in the local files;"
+        " the database and the descriptions were left as they were.",
+        file=sys.stderr,
+    )
+
 if failures:
     print(
         "Cannot download from ftp.isc.org; the copies downloaded last were"
@@ -263,4 +277,6 @@ if failures:
     )
     for failure in failures:
         print("  " + failure, file=sys.stderr)
+
+if failures or nothing_parsed:
     sys.exit(1)

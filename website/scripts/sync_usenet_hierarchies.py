@@ -81,7 +81,7 @@ def _fetch(url, path):
         with urllib.request.urlopen(request, timeout=120) as response:
             # The size announced by the server, if any.  A connection closed
             # early is not an error for urllib: it just ends the data.
-            length = response.headers.get("Content-Length", "")
+            length = response.headers.get("Content-Length", "").strip(" \t")
             with open(tmp_path, "wb") as out:
                 shutil.copyfileobj(response, out)
                 received = out.tell()

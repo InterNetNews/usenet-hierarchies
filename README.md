@@ -331,7 +331,8 @@ or `## NAME (*STATUS* -- description)`, where the status is one of those of
 ISC: `PRIVATE`, `LOCAL`, `RESERVED`, `DEFUNCT` or `HISTORIC`.  Without a
 status, the site shows the hierarchy as managed (or PGP-managed if it has a
 key).  Lines before the first entry, and `## ` lines that are not in the
-form of an entry's first line (such as a title), are comments.  A `## ` line
+form of an entry's first line (such as a title), are comments, except a
+heading with invalid spacing (see below).  A `## ` line
 is an entry's first line when it holds one or more names separated by `,`
 or `&`, with optional spaces around the separators. Names may
 contain capital letters, digits, `-`, `+`, `_` and `.`. The first name must
@@ -341,6 +342,8 @@ description in parentheses. For example,
 `## Note: read this first` is a comment.
 A heading with invalid spacing, such as a tab before the description,
 ends the previous entry. Its settings are ignored until the next valid
+heading, with a warning from the sync script.  A note in capitals written
+without exactly one space after `##`, such as `##TODO`, counts as such a
 heading.
 
 - **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name

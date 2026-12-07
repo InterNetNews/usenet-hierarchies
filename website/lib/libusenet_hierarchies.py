@@ -660,7 +660,9 @@ def _write_pretty_logs(file_prettylogs, path_logs):
     actions = []
     for log in sorted(os.listdir(path_logs)):
         logfile = os.path.join(path_logs, log)
-        if os.path.isfile(logfile):
+        # Only the monthly logs of ISC ("log.YYYY-MM"): not a partial
+        # download ("log.YYYY-MM.tmp") or any other file.
+        if re.match(r"log\.\d{4}-\d{2}$", log) and os.path.isfile(logfile):
             actions = _make_pretty_logs(logfile, actions)
     actions.reverse()
     tmp_path = file_prettylogs + ".tmp"

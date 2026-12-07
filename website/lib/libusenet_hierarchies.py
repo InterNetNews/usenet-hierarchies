@@ -420,11 +420,18 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
                     or line.startswith("newgroup:")
                     or line.startswith("rmgroup:")
                 ):
-                    controllist = line.split(":")
-                    # A rule needs four fields (message:sender:newsgroups:
-                    # action); skip a malformed one (a typo in a local
-                    # file) rather than stop the whole sync.
-                    if len(controllist) < 4:
+                    controllist = [
+                        _XML_INVALID.sub("", field).strip()
+                        for field in line.split(":")[:4]
+                    ]
+                    verify = (
+                        len(controllist) == 4
+                        and controllist[3].startswith("verify-")
+                    )
+                    if verify:
+                        controllist[3] = controllist[3][len("verify-") :].strip()
+                    # The XML reader needs text in each of the four fields.
+                    if len(controllist) != 4 or not all(controllist):
                         print(
                             "Ignoring malformed rule in "
                             + file_control
@@ -433,11 +440,8 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
                             file=sys.stderr,
                         )
                         continue
-                    # Remove 'verify-' if it exists.
-                    if controllist[3].startswith("verify-"):
-                        controllist[3] = controllist[3].replace("verify-", "")
-                        if not controllist[3] in hier.key_id:
-                            hier.key_id.append(controllist[3])
+                    if verify and controllist[3] not in hier.key_id:
+                        hier.key_id.append(controllist[3])
                     for name in names:
                         for wildmat in controllist[2].split("|"):
                             # Keep only the relevant newsgroups for the
@@ -472,19 +476,55 @@ def _parse_pgpkeys(
     those of a local file)."""
     beginning = False
     pgp = False
-    # errors="replace": a byte invalid in the encoding (a local file is read
-    # as UTF-8) must not stop the whole sync.
-    for line in _read_lines(file_pgpkeys, encoding=encoding, errors="replace"):
+    # Keep track of undecodable bytes so they can be replaced in metadata
+    # without silently changing the ASCII armor of the key itself.
+    undecoded = re.compile(r"[\udc80-\udcff]")
+    for line in _read_lines(
+        file_pgpkeys, encoding=encoding, errors="surrogateescape"
+    ):
         line = line.strip()
-        if beginning:
+        if line.endswith("___________"):
             # A new hierarchy.
-            if line.endswith("___________"):
-                hier = Hierarchy()
+            hier = Hierarchy()
+            beginning = True
+            pgp = False
+        elif not beginning:
+            continue
+        elif line == "-----BEGIN PGP PUBLIC KEY BLOCK-----":
+            pgp = True
+            key = line + "<br>"
+        elif line == "-----END PGP PUBLIC KEY BLOCK-----":
+            if not pgp or undecoded.search(key):
+                pgp = False
+                print(
+                    "Ignoring damaged PGP key for "
+                    + hier.name
+                    + " in "
+                    + file_pgpkeys,
+                    file=sys.stderr,
+                )
+                continue
+            pgp = False
+            hier.key.append(key + line)
+            # All done for the hierarchy!
+            hier.name = hier.name.replace(" ", "")
+            hier.name = hier.name.replace("&", ",")
+            # Sometimes, several hierarchies share the same PGPKEYS entry.
+            names = hier.name.split(",")
+            for name in names:
+                if name in skip:
+                    continue
+                hier.name = name
+                dictionary = _update_dict(dictionary, hier.hier2dict())
+        elif pgp:
+            key += line + "<br>"
+        else:
+            line = undecoded.sub("\ufffd", line)
             # elif line.startswith("Control message sender:"):
             #     hier.contact.append(
             #         line.replace("Control message sender: ", "")
             #     )
-            elif line.startswith("Key User ID:"):
+            if line.startswith("Key User ID:"):
                 hier.key_id.append(line.replace("Key User ID: ", ""))
             elif line.startswith("Administrative group:"):
                 hier.admin_group.append(
@@ -492,30 +532,8 @@ def _parse_pgpkeys(
                 )
             elif line.startswith("+ "):
                 hier.key_url.append(line.replace("+ ", ""))
-            elif line == "-----BEGIN PGP PUBLIC KEY BLOCK-----":
-                pgp = True
-                key = line + "<br>"
-            elif line == "-----END PGP PUBLIC KEY BLOCK-----":
-                pgp = False
-                key += line
-                hier.key.append(key)
-                # All done for the hierarchy!
-                hier.name = hier.name.replace(" ", "")
-                hier.name = hier.name.replace("&", ",")
-                # Sometimes, several hierarchies share the same PGPKEYS entry.
-                names = hier.name.split(",")
-                for name in names:
-                    if name in skip:
-                        continue
-                    hier.name = name
-                    dictionary = _update_dict(dictionary, hier.hier2dict())
-            elif pgp:
-                key += line + "<br>"
             elif line and not hier.name:
                 hier.name = line
-        elif line.endswith("___________"):
-            hier = Hierarchy()
-            beginning = True
     return dictionary
 
 
@@ -621,17 +639,12 @@ def _build_dictionary():
         dictionary = _parse_control(_CONTROL, dictionary, skip=local_control)
     if local_control:
         dictionary = _parse_control(_LOCAL_CONTROL, dictionary, local=True)
-    local_pgpkeys = set()
+    local_pgpkeys = {}
     if os.path.exists(_LOCAL_PGPKEYS):
-        local_pgpkeys = set(
-            _parse_pgpkeys(_LOCAL_PGPKEYS, dict(), encoding="utf-8").keys()
-        )
+        local_pgpkeys = _parse_pgpkeys(_LOCAL_PGPKEYS, {}, encoding="utf-8")
     if os.path.exists(_PGPKEYS):
         dictionary = _parse_pgpkeys(_PGPKEYS, dictionary, skip=local_pgpkeys)
-    if local_pgpkeys:
-        dictionary = _parse_pgpkeys(
-            _LOCAL_PGPKEYS, dictionary, encoding="utf-8"
-        )
+    dictionary = _update_dict(dictionary, local_pgpkeys)
     dictionary = _parse_newsgroups(
         [line for line, _ in _newsgroups_lines()], dictionary
     )

@@ -431,7 +431,9 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
                         and controllist[3].startswith("verify-")
                     )
                     if verify:
-                        controllist[3] = controllist[3][len("verify-") :].strip()
+                        controllist[3] = controllist[3][
+                            len("verify-") :
+                        ].strip()
                     # The XML reader needs text in each of the four fields.
                     if len(controllist) != 4 or not all(controllist):
                         print(

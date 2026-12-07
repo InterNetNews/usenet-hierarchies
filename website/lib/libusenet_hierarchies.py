@@ -17,6 +17,7 @@
 import os
 import os.path
 import re
+import sys
 from xml.dom.minidom import Document, parseString
 
 # URL and paths to customize, to fit your configuration.
@@ -150,9 +151,22 @@ def _update_dict(dictionary, d):
     return dictionary
 
 
+# Control characters that XML 1.0 does not allow (all but tab, newline and
+# carriage return).  A data file may contain some; they are left out of the
+# database, which could not be read back otherwise.
+_XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
 def _dict2xml(dictionary, doc_path):
-    """Convert a dictionary to an XML document."""
+    """Convert a dictionary to an XML document.
+
+    The new document replaces doc_path only if it can be read back with
+    _xml2dict; otherwise doc_path is left as it is, and the error raised."""
     doc = Document()
+
+    def text(value):
+        return doc.createTextNode(_XML_INVALID.sub("", value))
+
     # <usenet>
     root = doc.createElement("usenet")
     # Sort the XML document by hierarchy.
@@ -163,7 +177,7 @@ def _dict2xml(dictionary, doc_path):
         node_hier = doc.createElement("hierarchy")
         # <name>
         node = doc.createElement("name")
-        node.appendChild(doc.createTextNode(hierarchy))
+        node.appendChild(text(hierarchy))
         node_hier.appendChild(node)
         # </name>
         information = dictionary[hierarchy]
@@ -171,31 +185,36 @@ def _dict2xml(dictionary, doc_path):
             # key is a string (the name of an attribute).
             for item in information[key]:
                 # item is an element of the attribute value.
+                # An empty value (such as the description of "## FOO ()"
+                # in a local control.ctl) is left out: _xml2dict cannot read
+                # an empty element.
+                if key != "control" and not _XML_INVALID.sub("", item).strip():
+                    continue
                 # <attribute>
                 node = doc.createElement(key)
                 if key == "control":
                     # <message>
                     node2 = doc.createElement("message")
-                    node2.appendChild(doc.createTextNode(item[0]))
+                    node2.appendChild(text(item[0]))
                     node.appendChild(node2)
                     # </message>
                     # <sender>
                     node2 = doc.createElement("sender")
-                    node2.appendChild(doc.createTextNode(item[1]))
+                    node2.appendChild(text(item[1]))
                     node.appendChild(node2)
                     # </sender>
                     # <newsgroups>
                     node2 = doc.createElement("newsgroups")
-                    node2.appendChild(doc.createTextNode(item[2]))
+                    node2.appendChild(text(item[2]))
                     node.appendChild(node2)
                     # </newsgroups>
                     # <action>
                     node2 = doc.createElement("action")
-                    node2.appendChild(doc.createTextNode(item[3]))
+                    node2.appendChild(text(item[3]))
                     node.appendChild(node2)
                     # </action>
                 else:
-                    node.appendChild(doc.createTextNode(item))
+                    node.appendChild(text(item))
                 node_hier.appendChild(node)
                 # </attribute>
         root.appendChild(node_hier)
@@ -209,6 +228,13 @@ def _dict2xml(dictionary, doc_path):
     tmp_path = doc_path + ".tmp"
     with open(tmp_path, "wb") as doc_file:
         doc_file.write(doc.toprettyxml(" ", "\n", "utf-8"))
+    # Read the new database back before it replaces the old one: the web
+    # site cannot serve any page from a database it cannot read.
+    try:
+        _xml2dict(tmp_path)
+    except Exception:
+        os.remove(tmp_path)
+        raise
     os.replace(tmp_path, doc_path)
 
 
@@ -285,11 +311,12 @@ def _add_info(dictionary):
 
 # The first line of an entry in a local control.ctl file:
 #   ## NAME (description)  or  ## NAME, NAME2 (*STATUS* -- description)
-# Other "## " lines (a title, for instance) are comments.
+# Only spaces separate the parts: the names are cleaned of spaces only,
+# so a tab would end up in a name.
 _LOCAL_HEADER = re.compile(
     r"""\#\#\ [A-Z0-9][-A-Z0-9+_.]*        # ## NAME
-        (\s*[,&]\s*[-A-Z0-9+_.]+)*       # , NAME2 & NAME3
-        (\s+\(.*\))?$                    # (description)
+        (\ *[,&]\ *[-A-Z0-9+_.]+)*       # , NAME2 & NAME3
+        (\ +\(.*\))?$                    # (description)
     """,
     re.VERBOSE,
 )
@@ -323,14 +350,30 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
     for line in _read_lines(file_control, encoding="utf-8", errors="replace"):
         line = line.strip()
         if local:
-            if line.startswith("## ") and not _LOCAL_HEADER.match(line):
-                # A comment, not an entry.
-                if not hier:
-                    continue
-            elif line.startswith("## "):
+            if _LOCAL_HEADER.match(line):
                 if hier:
                     dictionary = save(dictionary)
                     hier = None
+            elif line.startswith("##") and _LOCAL_HEADER.match(
+                "## "
+                + re.sub(r" *\(", " (", " ".join(line[2:].split()), count=1)
+            ):
+                # A heading with invalid spacing still ends the previous
+                # entry. Ignore its settings until the next valid heading,
+                # and say so: an all-capitals note such as "##TODO" inside
+                # an entry would otherwise silently drop the rest of it.
+                print(
+                    "Ignoring heading with invalid spacing in "
+                    + file_control
+                    + ", and the lines after it until the next valid"
+                    " heading: "
+                    + repr(line),
+                    file=sys.stderr,
+                )
+                if hier:
+                    dictionary = save(dictionary)
+                    hier = None
+                continue
             elif not hier:
                 # Outside an entry: comments of the file itself.
                 continue
@@ -394,12 +437,30 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
                     or line.startswith("newgroup:")
                     or line.startswith("rmgroup:")
                 ):
-                    controllist = line.split(":")
-                    # Remove 'verify-' if it exists.
-                    if controllist[3].startswith("verify-"):
-                        controllist[3] = controllist[3].replace("verify-", "")
-                        if not controllist[3] in hier.key_id:
-                            hier.key_id.append(controllist[3])
+                    controllist = [
+                        _XML_INVALID.sub("", field).strip()
+                        for field in line.split(":")[:4]
+                    ]
+                    verify = (
+                        len(controllist) == 4
+                        and controllist[3].startswith("verify-")
+                    )
+                    if verify:
+                        controllist[3] = controllist[3][
+                            len("verify-") :
+                        ].strip()
+                    # The XML reader needs text in each of the four fields.
+                    if len(controllist) != 4 or not all(controllist):
+                        print(
+                            "Ignoring malformed rule in "
+                            + file_control
+                            + ": "
+                            + line,
+                            file=sys.stderr,
+                        )
+                        continue
+                    if verify and controllist[3] not in hier.key_id:
+                        hier.key_id.append(controllist[3])
                     for name in names:
                         for wildmat in controllist[2].split("|"):
                             # Keep only the relevant newsgroups for the
@@ -434,17 +495,60 @@ def _parse_pgpkeys(
     those of a local file)."""
     beginning = False
     pgp = False
-    for line in _read_lines(file_pgpkeys, encoding=encoding):
+    # Keep track of undecodable bytes so they can be replaced in metadata
+    # without silently changing the ASCII armor of the key itself.
+    undecoded = re.compile(r"[\udc80-\udcff]")
+
+    def warn_key(name, problem):
+        print(
+            f"Ignoring {problem} PGP key for {name} in {file_pgpkeys}",
+            file=sys.stderr,
+        )
+
+    for line in _read_lines(
+        file_pgpkeys, encoding=encoding, errors="surrogateescape"
+    ):
         line = line.strip()
-        if beginning:
+        if line.endswith("___________"):
             # A new hierarchy.
-            if line.endswith("___________"):
-                hier = Hierarchy()
+            if pgp:
+                warn_key(hier.name, "unfinished")
+            hier = Hierarchy()
+            beginning = True
+            pgp = False
+        elif not beginning:
+            continue
+        elif line == "-----BEGIN PGP PUBLIC KEY BLOCK-----":
+            if pgp:
+                warn_key(hier.name, "unfinished")
+            pgp = True
+            key = line + "<br>"
+        elif line == "-----END PGP PUBLIC KEY BLOCK-----":
+            if not pgp or undecoded.search(key):
+                pgp = False
+                warn_key(hier.name, "damaged")
+                continue
+            pgp = False
+            hier.key.append(key + line)
+            # All done for the hierarchy!
+            hier.name = hier.name.replace(" ", "")
+            hier.name = hier.name.replace("&", ",")
+            # Sometimes, several hierarchies share the same PGPKEYS entry.
+            names = hier.name.split(",")
+            for name in names:
+                if name in skip:
+                    continue
+                hier.name = name
+                dictionary = _update_dict(dictionary, hier.hier2dict())
+        elif pgp:
+            key += line + "<br>"
+        else:
+            line = undecoded.sub("\ufffd", line)
             # elif line.startswith("Control message sender:"):
             #     hier.contact.append(
             #         line.replace("Control message sender: ", "")
             #     )
-            elif line.startswith("Key User ID:"):
+            if line.startswith("Key User ID:"):
                 hier.key_id.append(line.replace("Key User ID: ", ""))
             elif line.startswith("Administrative group:"):
                 hier.admin_group.append(
@@ -452,30 +556,10 @@ def _parse_pgpkeys(
                 )
             elif line.startswith("+ "):
                 hier.key_url.append(line.replace("+ ", ""))
-            elif line == "-----BEGIN PGP PUBLIC KEY BLOCK-----":
-                pgp = True
-                key = line + "<br>"
-            elif line == "-----END PGP PUBLIC KEY BLOCK-----":
-                pgp = False
-                key += line
-                hier.key.append(key)
-                # All done for the hierarchy!
-                hier.name = hier.name.replace(" ", "")
-                hier.name = hier.name.replace("&", ",")
-                # Sometimes, several hierarchies share the same PGPKEYS entry.
-                names = hier.name.split(",")
-                for name in names:
-                    if name in skip:
-                        continue
-                    hier.name = name
-                    dictionary = _update_dict(dictionary, hier.hier2dict())
-            elif pgp:
-                key += line + "<br>"
             elif line and not hier.name:
                 hier.name = line
-        elif line.endswith("___________"):
-            hier = Hierarchy()
-            beginning = True
+    if pgp:
+        warn_key(hier.name, "unfinished")
     return dictionary
 
 
@@ -531,8 +615,9 @@ def _parse_newsgroups(lines, dictionary):
             if prev:
                 hierarchies.append(prev)
             prev = hierarchy
-    # The last hierarchy.
-    hierarchies.append(prev)
+    # The last hierarchy (none if there are no newsgroups at all).
+    if prev:
+        hierarchies.append(prev)
     d = dict()
     for h in hierarchies:
         d[h] = dict()
@@ -571,26 +656,18 @@ def _build_dictionary():
     """Parse the files of ISC and the local ones (whichever exist), and the
     hierarchy notes, into a dictionary of hierarchies."""
     dictionary = dict()
-    local_control = set()
+    local_control = {}
     if os.path.exists(_LOCAL_CONTROL):
-        local_control = set(
-            _parse_control(_LOCAL_CONTROL, dict(), local=True).keys()
-        )
+        local_control = _parse_control(_LOCAL_CONTROL, {}, local=True)
     if os.path.exists(_CONTROL):
         dictionary = _parse_control(_CONTROL, dictionary, skip=local_control)
-    if local_control:
-        dictionary = _parse_control(_LOCAL_CONTROL, dictionary, local=True)
-    local_pgpkeys = set()
+    dictionary = _update_dict(dictionary, local_control)
+    local_pgpkeys = {}
     if os.path.exists(_LOCAL_PGPKEYS):
-        local_pgpkeys = set(
-            _parse_pgpkeys(_LOCAL_PGPKEYS, dict(), encoding="utf-8").keys()
-        )
+        local_pgpkeys = _parse_pgpkeys(_LOCAL_PGPKEYS, {}, encoding="utf-8")
     if os.path.exists(_PGPKEYS):
         dictionary = _parse_pgpkeys(_PGPKEYS, dictionary, skip=local_pgpkeys)
-    if local_pgpkeys:
-        dictionary = _parse_pgpkeys(
-            _LOCAL_PGPKEYS, dictionary, encoding="utf-8"
-        )
+    dictionary = _update_dict(dictionary, local_pgpkeys)
     dictionary = _parse_newsgroups(
         [line for line, _ in _newsgroups_lines()], dictionary
     )
@@ -634,7 +711,9 @@ def _write_pretty_logs(file_prettylogs, path_logs):
     actions = []
     for log in sorted(os.listdir(path_logs)):
         logfile = os.path.join(path_logs, log)
-        if os.path.isfile(logfile):
+        # Only the monthly logs of ISC ("log.YYYY-MM"): not a partial
+        # download ("log.YYYY-MM.tmp") or any other file.
+        if re.match(r"log\.\d{4}-\d{2}$", log) and os.path.isfile(logfile):
             actions = _make_pretty_logs(logfile, actions)
     actions.reverse()
     tmp_path = file_prettylogs + ".tmp"

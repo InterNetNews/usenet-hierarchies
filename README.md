@@ -326,15 +326,34 @@ bwh.admin	Administration of the BWH hierarchy
 bwh.general	General discussion
 ```
 
-- **`control.ctl`.**  Each entry begins with `## NAME (description)` or
-`## NAME (*STATUS* -- description)`, where the status is one of those of
+- **`control.ctl`.**  Each entry begins with `## NAME`, `## NAME (description)`
+or `## NAME (*STATUS* -- description)`, where the status is one of those of
 ISC: `PRIVATE`, `LOCAL`, `RESERVED`, `DEFUNCT` or `HISTORIC`.  Without a
 status, the site shows the hierarchy as managed (or PGP-managed if it has a
-key).  Lines before the first entry, and `## ` lines with lowercase letters
-(such as a title), are comments.
+key).  Lines before the first entry, and `## ` lines that are not in the
+form of an entry's first line (such as a title), are comments, except a
+heading with invalid spacing (see below).  A `## ` line
+is an entry's first line when it holds one or more names separated by `,`
+or `&`, with optional spaces around the separators. Names may
+contain capital letters, digits, `-`, `+`, `_` and `.`. The first name must
+start with a capital letter or digit. Put a space before an optional
+description in parentheses. For example,
+`## NOTE (read this first)` begins an entry for a hierarchy `NOTE`, whereas
+`## Note: read this first` is a comment.
+A heading with invalid spacing, such as a tab before the description,
+ends the previous entry. Its settings are ignored until the next valid
+heading, with a warning from the sync script.  A note is treated as a
+heading with invalid spacing only if fixing its spacing would make it a
+valid heading. For example, `##TODO` is a rejected heading because `## TODO`
+is valid, while `##READ THIS FIRST` remains a comment because `READ THIS FIRST`
+is not a valid hierarchy name or list of names.
 
 - **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name
 of the hierarchy, `Key User ID:` and the key block, as in ISC's file.
+A key block that is unfinished or holds bytes that are not UTF-8 is
+ignored, with a warning from the sync script.  If the entry has no other,
+complete key block, the hierarchy keeps the entry of ISC's `PGPKEYS`, if
+any; otherwise the complete key replaces ISC's.
 
 - **`newsgroups`.**  The local file lists *all* the newsgroups of each
 hierarchy it mentions: they replace ISC's newsgroups of that hierarchy.

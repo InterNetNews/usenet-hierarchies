@@ -18,6 +18,7 @@
 
 import argparse
 import bz2
+import http.client
 import os
 import os.path
 import re
@@ -47,6 +48,10 @@ URL_LOCAL = os.environ.get(
 
 _USER_AGENT = "usenet-hierarchies-sync/py3"
 
+# What a failed download raises: urllib's errors are OSErrors, and a body cut
+# off mid-transfer raises http.client.IncompleteRead, an HTTPException.
+_DOWNLOAD_ERRORS = (OSError, http.client.HTTPException)
+
 # Whether to use a local mirror (rsync = True) or download the files from
 # ftp.isc.org (rsync = False).
 # usenet.trigofacile.com mirrors archives.eyrie.org; this mirror downloads
@@ -72,9 +77,23 @@ def _fetch(url, path):
     complete (so that a failed download never leaves a truncated file)."""
     tmp_path = path + ".tmp"
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        with open(tmp_path, "wb") as out:
-            shutil.copyfileobj(response, out)
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            # The size announced by the server, if any.  A connection closed
+            # early is not an error for urllib: it just ends the data.
+            length = response.headers.get("Content-Length", "").strip(" \t")
+            with open(tmp_path, "wb") as out:
+                shutil.copyfileobj(response, out)
+                received = out.tell()
+        if length.isdigit() and received != int(length):
+            raise OSError(
+                "incomplete download: %d of %s bytes" % (received, length)
+            )
+    except Exception:
+        # Leave no partial file behind (in LOGS/, it would be read as a log).
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
     os.replace(tmp_path, path)
 
 
@@ -138,13 +157,17 @@ args = parser.parse_args()
 # exits with status 1, once the site is built.
 failures = []
 
+# Whether the files of ISC and the local files gave no hierarchy at all (none
+# could be read): the site is then left as it is.
+nothing_parsed = False
+
 
 def _fetch_isc(url, path):
     """Download a file from ftp.isc.org; return whether it worked."""
     try:
         _fetch(url, path)
         return True
-    except (urllib.error.URLError, OSError) as e:
+    except _DOWNLOAD_ERRORS as e:
         failures.append(url + ": " + str(e))
         return False
 
@@ -185,17 +208,25 @@ if not rsync and not args.no_isc:
                 # control message has been processed.
                 if e.code != 404:
                     failures.append(url + ": " + str(e))
-            except (urllib.error.URLError, OSError) as e:
+            except _DOWNLOAD_ERRORS as e:
                 failures.append(url + ": " + str(e))
 
     if newsgroups_fetched:
         tmp_path = libusenet_hierarchies._NEWSGROUPS + ".tmp"
-        with bz2.open(
-            libusenet_hierarchies._NEWSGROUPS + ".bz2", "rb"
-        ) as src:
-            with open(tmp_path, "wb") as dst:
-                shutil.copyfileobj(src, dst)
-        os.replace(tmp_path, libusenet_hierarchies._NEWSGROUPS)
+        try:
+            with bz2.open(
+                libusenet_hierarchies._NEWSGROUPS + ".bz2", "rb"
+            ) as src:
+                with open(tmp_path, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+            os.replace(tmp_path, libusenet_hierarchies._NEWSGROUPS)
+        except (OSError, EOFError) as e:
+            # A damaged or truncated archive: keep the last newsgroups file.
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            failures.append(
+                URL_ISC_CONFIG + "newsgroups.bz2: cannot decompress: " + str(e)
+            )
 
 
 if parse:
@@ -203,16 +234,19 @@ if parse:
     # hierarchy notes.
     dictionary = libusenet_hierarchies._build_dictionary()
 
-    libusenet_hierarchies._dict2xml(
-        dictionary, libusenet_hierarchies._DATABASE
-    )
+    if dictionary:
+        libusenet_hierarchies._dict2xml(
+            dictionary, libusenet_hierarchies._DATABASE
+        )
+    else:
+        nothing_parsed = True
 
     libusenet_hierarchies._write_pretty_logs(
         libusenet_hierarchies._PRETTYLOGS, libusenet_hierarchies._LOGS
     )
 
 
-if descriptions:
+if descriptions and not nothing_parsed:
     ascii_tmp = libusenet_hierarchies._NEWSGROUPS_ASCII + ".tmp"
     utf8_tmp = libusenet_hierarchies._NEWSGROUPS_UTF8 + ".tmp"
 
@@ -250,10 +284,17 @@ if download:
                 URL_LOCAL + query,
                 os.path.join(libusenet_hierarchies._PATH, name),
             )
-        except (urllib.error.URLError, OSError) as e:
+        except _DOWNLOAD_ERRORS as e:
             # Not fatal: the files are regenerated on the next run.
             print("Cannot download " + name + ": " + str(e), file=sys.stderr)
 
+
+if nothing_parsed:
+    print(
+        "No hierarchy found in the files of ISC nor in the local files;"
+        " the database and the descriptions were left as they were.",
+        file=sys.stderr,
+    )
 
 if failures:
     print(
@@ -263,4 +304,6 @@ if failures:
     )
     for failure in failures:
         print("  " + failure, file=sys.stderr)
+
+if failures or nothing_parsed:
     sys.exit(1)

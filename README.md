@@ -330,8 +330,12 @@ bwh.general	General discussion
 `## NAME (*STATUS* -- description)`, where the status is one of those of
 ISC: `PRIVATE`, `LOCAL`, `RESERVED`, `DEFUNCT` or `HISTORIC`.  Without a
 status, the site shows the hierarchy as managed (or PGP-managed if it has a
-key).  Lines before the first entry, and `## ` lines with lowercase letters
-(such as a title), are comments.
+key).  Lines before the first entry, and `## ` lines that are not in the
+form of an entry's first line (such as a title), are comments.  A `## ` line
+is an entry's first line when it holds only names in capital letters or
+digits (several separated by `,` or `&`), optionally followed by a
+description in parentheses: `## NOTE (read this first)` begins an entry for
+a hierarchy `NOTE`, whereas `## Note: read this first` is a comment.
 
 - **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name
 of the hierarchy, `Key User ID:` and the key block, as in ISC's file.

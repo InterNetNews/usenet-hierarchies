@@ -656,15 +656,12 @@ def _build_dictionary():
     """Parse the files of ISC and the local ones (whichever exist), and the
     hierarchy notes, into a dictionary of hierarchies."""
     dictionary = dict()
-    local_control = set()
+    local_control = {}
     if os.path.exists(_LOCAL_CONTROL):
-        local_control = set(
-            _parse_control(_LOCAL_CONTROL, dict(), local=True).keys()
-        )
+        local_control = _parse_control(_LOCAL_CONTROL, {}, local=True)
     if os.path.exists(_CONTROL):
         dictionary = _parse_control(_CONTROL, dictionary, skip=local_control)
-    if local_control:
-        dictionary = _parse_control(_LOCAL_CONTROL, dictionary, local=True)
+    dictionary = _update_dict(dictionary, local_control)
     local_pgpkeys = {}
     if os.path.exists(_LOCAL_PGPKEYS):
         local_pgpkeys = _parse_pgpkeys(_LOCAL_PGPKEYS, {}, encoding="utf-8")

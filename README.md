@@ -342,9 +342,11 @@ description in parentheses. For example,
 `## Note: read this first` is a comment.
 A heading with invalid spacing, such as a tab before the description,
 ends the previous entry. Its settings are ignored until the next valid
-heading, with a warning from the sync script.  A note in capitals written
-without exactly one space after `##`, such as `##TODO`, counts as such a
-heading.
+heading, with a warning from the sync script.  A note is treated as a
+heading with invalid spacing only if fixing its spacing would make it a
+valid heading. For example, `##TODO` is a rejected heading because `## TODO`
+is valid, while `##READ THIS FIRST` remains a comment because `READ THIS FIRST`
+is not a valid hierarchy name or list of names.
 
 - **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name
 of the hierarchy, `Key User ID:` and the key block, as in ISC's file.

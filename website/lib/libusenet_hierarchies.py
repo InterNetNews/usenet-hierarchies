@@ -359,7 +359,17 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
                 + re.sub(r" *\(", " (", " ".join(line[2:].split()), count=1)
             ):
                 # A heading with invalid spacing still ends the previous
-                # entry. Ignore its settings until the next valid heading.
+                # entry. Ignore its settings until the next valid heading,
+                # and say so: an all-capitals note such as "##TODO" inside
+                # an entry would otherwise silently drop the rest of it.
+                print(
+                    "Ignoring heading with invalid spacing in "
+                    + file_control
+                    + ", and the lines after it until the next valid"
+                    " heading: "
+                    + repr(line),
+                    file=sys.stderr,
+                )
                 if hier:
                     dictionary = save(dictionary)
                     hier = None

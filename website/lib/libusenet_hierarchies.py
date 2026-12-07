@@ -311,9 +311,8 @@ def _add_info(dictionary):
 
 # The first line of an entry in a local control.ctl file:
 #   ## NAME (description)  or  ## NAME, NAME2 (*STATUS* -- description)
-# Other "## " lines (a title, for instance) are comments.  Only spaces
-# separate the parts: the names are cleaned of spaces only, so a tab would
-# end up in a name.
+# Only spaces separate the parts: the names are cleaned of spaces only,
+# so a tab would end up in a name.
 _LOCAL_HEADER = re.compile(
     r"""\#\#\ [A-Z0-9][-A-Z0-9+_.]*        # ## NAME
         (\ *[,&]\ *[-A-Z0-9+_.]+)*       # , NAME2 & NAME3
@@ -351,14 +350,20 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
     for line in _read_lines(file_control, encoding="utf-8", errors="replace"):
         line = line.strip()
         if local:
-            if line.startswith("## ") and not _LOCAL_HEADER.match(line):
-                # A comment, not an entry.
-                if not hier:
-                    continue
-            elif line.startswith("## "):
+            if _LOCAL_HEADER.match(line):
                 if hier:
                     dictionary = save(dictionary)
                     hier = None
+            elif line.startswith("##") and _LOCAL_HEADER.match(
+                "## "
+                + re.sub(r" *\(", " (", " ".join(line[2:].split()), count=1)
+            ):
+                # A heading with invalid spacing still ends the previous
+                # entry. Ignore its settings until the next valid heading.
+                if hier:
+                    dictionary = save(dictionary)
+                    hier = None
+                continue
             elif not hier:
                 # Outside an entry: comments of the file itself.
                 continue
@@ -483,30 +488,35 @@ def _parse_pgpkeys(
     # Keep track of undecodable bytes so they can be replaced in metadata
     # without silently changing the ASCII armor of the key itself.
     undecoded = re.compile(r"[\udc80-\udcff]")
+
+    def warn_key(name, problem):
+        print(
+            f"Ignoring {problem} PGP key for {name} in {file_pgpkeys}",
+            file=sys.stderr,
+        )
+
     for line in _read_lines(
         file_pgpkeys, encoding=encoding, errors="surrogateescape"
     ):
         line = line.strip()
         if line.endswith("___________"):
             # A new hierarchy.
+            if pgp:
+                warn_key(hier.name, "unfinished")
             hier = Hierarchy()
             beginning = True
             pgp = False
         elif not beginning:
             continue
         elif line == "-----BEGIN PGP PUBLIC KEY BLOCK-----":
+            if pgp:
+                warn_key(hier.name, "unfinished")
             pgp = True
             key = line + "<br>"
         elif line == "-----END PGP PUBLIC KEY BLOCK-----":
             if not pgp or undecoded.search(key):
                 pgp = False
-                print(
-                    "Ignoring damaged PGP key for "
-                    + hier.name
-                    + " in "
-                    + file_pgpkeys,
-                    file=sys.stderr,
-                )
+                warn_key(hier.name, "damaged")
                 continue
             pgp = False
             hier.key.append(key + line)
@@ -538,6 +548,8 @@ def _parse_pgpkeys(
                 hier.key_url.append(line.replace("+ ", ""))
             elif line and not hier.name:
                 hier.name = line
+    if pgp:
+        warn_key(hier.name, "unfinished")
     return dictionary
 
 

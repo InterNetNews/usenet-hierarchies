@@ -339,10 +339,13 @@ start with a capital letter or digit. Put a space before an optional
 description in parentheses. For example,
 `## NOTE (read this first)` begins an entry for a hierarchy `NOTE`, whereas
 `## Note: read this first` is a comment.
+A heading with invalid spacing, such as a tab before the description,
+ends the previous entry. Its settings are ignored until the next valid
+heading.
 
 - **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name
 of the hierarchy, `Key User ID:` and the key block, as in ISC's file.
-An entry whose key block is damaged (it holds bytes that are not UTF-8) is
+An entry whose key block is unfinished or holds bytes that are not UTF-8 is
 ignored, with a warning from the sync script, and the hierarchy keeps the
 entry of ISC's `PGPKEYS`, if any.
 

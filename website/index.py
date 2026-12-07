@@ -635,6 +635,10 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
         "inn": "control.ctl",
     }
     answer = _html_begin("Information about Usenet hierarchies")
+    # The asked hierarchies come from the query string: escape them (after
+    # changing their case) wherever they are put in the page.
+    asked = html.escape(",".join(hierlist), quote=True)
+    asked_lower = html.escape(",".join(hierlist).lower(), quote=True)
     answer += (
         _UPDATE
         + "<p>A text-only version of that page can also be retrieved for"
@@ -643,11 +647,11 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
         + (
             controlfiles.get(controlstyle, "control.ctl")
             + "/"
-            + ",".join(hierlist).lower()
+            + asked_lower
             + ".txt"
             if _REWRITEURL
             else "index.py?see="
-            + ",".join(hierlist)
+            + asked
             + "&amp;controlstyle="
             + controlstyle
             + "&amp;only=control"
@@ -657,16 +661,16 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
         + '</em> access file</a>, <a href="'
         + _SUBDIR
         + (
-            "pgpkeys/" + ",".join(hierlist).lower() + ".txt"
+            "pgpkeys/" + asked_lower + ".txt"
             if _REWRITEURL
-            else "index.py?see=" + ",".join(hierlist) + "&amp;only=pgpkeys"
+            else "index.py?see=" + asked + "&amp;only=pgpkeys"
         )
         + '">PGP keys</a> and <a href="'
         + _SUBDIR
         + (
-            "checkgroups/" + ",".join(hierlist).lower() + ".txt"
+            "checkgroups/" + asked_lower + ".txt"
             if _REWRITEURL
-            else "index.py?see=" + ",".join(hierlist) + "&amp;only=checkgroups"
+            else "index.py?see=" + asked + "&amp;only=checkgroups"
         )
         + '">a checkgroups</a>.  <a href="'
         + _SUBDIR
@@ -695,7 +699,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
             continue
         seen.append(item)
         item = item.upper()
-        answer += "<h2>Hierarchy " + item + "</h2>\n"
+        answer += "<h2>Hierarchy " + _escape(item) + "</h2>\n"
         answer += "<ul>\n"
 
         if item in dictionary:
@@ -868,7 +872,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                                 line
                                 + ' (<a href="'
                                 + _URL_CONTROL_ISC
-                                + hierarchy[:-1]
+                                + html.escape(hierarchy[:-1], quote=True)
                                 + "/"
                                 + group
                                 + '.gz">by control article</a>)'
@@ -888,7 +892,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                         line += (
                             ' (<a href="'
                             + _URL_CONTROL_ISC
-                            + hierarchy[:-1]
+                            + html.escape(hierarchy[:-1], quote=True)
                             + "/"
                             + group
                             + '.gz">by control article</a>)'
@@ -978,7 +982,9 @@ def application(environ, start_response):
     query = urllib.parse.parse_qs(environ.get("QUERY_STRING", ""))
     # Query parameters end up in HTML attributes, so quotes are escaped too.
     status = html.escape(query.get("status", ["managed"])[0])
-    see = html.escape(query.get("see", [""])[0])
+    # Not see: its case is changed first (upper and lower), and it is
+    # escaped where _page_info_hierarchies() puts it in the page.
+    see = query.get("see", [""])[0]
     controlstyle = html.escape(query.get("controlstyle", ["inn"])[0])
     only = html.escape(query.get("only", [""])[0])
     # Unknown styles would raise a KeyError in _page_info_hierarchies().

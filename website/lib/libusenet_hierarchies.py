@@ -311,11 +311,13 @@ def _add_info(dictionary):
 
 # The first line of an entry in a local control.ctl file:
 #   ## NAME (description)  or  ## NAME, NAME2 (*STATUS* -- description)
-# Other "## " lines (a title, for instance) are comments.
+# Other "## " lines (a title, for instance) are comments.  Only spaces
+# separate the parts: the names are cleaned of spaces only, so a tab would
+# end up in a name.
 _LOCAL_HEADER = re.compile(
     r"""\#\#\ [A-Z0-9][-A-Z0-9+_.]*        # ## NAME
-        (\s*[,&]\s*[-A-Z0-9+_.]+)*       # , NAME2 & NAME3
-        (\s+\(.*\))?$                    # (description)
+        (\ *[,&]\ *[-A-Z0-9+_.]+)*       # , NAME2 & NAME3
+        (\ +\(.*\))?$                    # (description)
     """,
     re.VERBOSE,
 )

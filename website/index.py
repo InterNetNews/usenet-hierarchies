@@ -370,9 +370,12 @@ def _print_list_hierarchies(hierlist):
         answer += (
             '<li><a href="'
             + _SUBDIR
-            + (h.lower() + ".html" if _REWRITEURL else "index.py?see=" + h)
+            + html.escape(
+                h.lower() + ".html" if _REWRITEURL else "index.py?see=" + h,
+                quote=True,
+            )
             + '">'
-            + h
+            + _escape(h)
             + "</a>"
         )
         if d:
@@ -701,7 +704,11 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                 answer += "<li><em>No description provided</em></li>\n"
 
             if "status" in d:
-                answer += "<li>Status: " + d["status"][0].lower() + "</li>\n"
+                answer += (
+                    "<li>Status: "
+                    + _escape(d["status"][0].lower())
+                    + "</li>\n"
+                )
 
             if "contact" in d:
                 for contact in d["contact"]:
@@ -717,9 +724,9 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                 for group in d["admin_group"]:
                     answer += (
                         '<li>Administrative group: <a href="news:'
-                        + group
+                        + html.escape(group, quote=True)
                         + '">'
-                        + group
+                        + _escape(group)
                         + "</a></li>\n"
                     )
             else:
@@ -741,9 +748,9 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                 for server in d["syncable_server"]:
                     answer += (
                         '<li>Syncable server: <a href="news://'
-                        + server
+                        + html.escape(server, quote=True)
                         + '/">'
-                        + server
+                        + _escape(server)
                         + "</a></li>\n"
                     )
 
@@ -765,7 +772,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                 for fingerprint in d["key_fingerprint"]:
                     answer += (
                         "<li>Key fingerprint: "
-                        + fingerprint.replace(" ", "&nbsp;")
+                        + _escape(fingerprint).replace(" ", "&nbsp;")
                         + "</li>\n"
                     )
             elif "key_id" in d:
@@ -774,7 +781,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
             if "key" in d:
                 answer += '<li><p>Key:</p>\n<pre class="key">\n'
                 for line in d["key"]:
-                    answer += line.replace("<br>", "\n") + "\n"
+                    answer += _escape(line.replace("<br>", "\n")) + "\n"
                 answer += "</pre></li>\n"
             else:
                 answer += "<li><em>No PGP key provided</em></li>\n"
@@ -799,15 +806,21 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                 answer += (
                     "<li><p>INN's <em>control.ctl</em> entry:</p>\n"
                     '<pre class="control">\n'
-                    + _print_control_entry(dictionary, item, False, "inn")
+                    + _escape(
+                        _print_control_entry(dictionary, item, False, "inn")
+                    )
                     + "</pre>\n<details><summary>Click to see C News'"
                     " <em>controlperm</em> entry"
                     '</summary>\n<pre class="control">\n'
-                    + _print_control_entry(dictionary, item, False, "cnews")
+                    + _escape(
+                        _print_control_entry(dictionary, item, False, "cnews")
+                    )
                     + "</pre></details>\n<details><summary>Click to see DNews'"
                     " <em>control.conf</em> entry"
                     '</summary>\n<pre class="control">\n'
-                    + _print_control_entry(dictionary, item, False, "dnews")
+                    + _escape(
+                        _print_control_entry(dictionary, item, False, "dnews")
+                    )
                     + "</pre></details><p>&nbsp;</p></li>\n"
                 )
 
@@ -818,6 +831,10 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
             for line in prettylogs:
                 elem = line.split()
                 if len(elem) > 3 and elem[3].startswith(hierarchy):
+                    # The line is shown in the page; the group name also
+                    # goes into the href of the control article.
+                    line = _escape(line)
+                    group = html.escape(elem[3], quote=True)
                     if elem[2] == "changegroup":
                         if (
                             len(elem) < 8
@@ -845,7 +862,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                                 + _URL_CONTROL_ISC
                                 + hierarchy[:-1]
                                 + "/"
-                                + elem[3]
+                                + group
                                 + '.gz">by control article</a>)'
                             )
                     if line.endswith("(manual)"):
@@ -865,7 +882,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                             + _URL_CONTROL_ISC
                             + hierarchy[:-1]
                             + "/"
-                            + elem[3]
+                            + group
                             + '.gz">by control article</a>)'
                         )
                     # Only display by default the action if it occurred within

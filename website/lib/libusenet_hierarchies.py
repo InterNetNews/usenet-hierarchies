@@ -17,6 +17,7 @@
 import os
 import os.path
 import re
+import sys
 from xml.dom.minidom import Document, parseString
 
 # URL and paths to customize, to fit your configuration.
@@ -420,6 +421,18 @@ def _parse_control(file_control, dictionary, skip=(), local=False):
                     or line.startswith("rmgroup:")
                 ):
                     controllist = line.split(":")
+                    # A rule needs four fields (message:sender:newsgroups:
+                    # action); skip a malformed one (a typo in a local
+                    # file) rather than stop the whole sync.
+                    if len(controllist) < 4:
+                        print(
+                            "Ignoring malformed rule in "
+                            + file_control
+                            + ": "
+                            + line,
+                            file=sys.stderr,
+                        )
+                        continue
                     # Remove 'verify-' if it exists.
                     if controllist[3].startswith("verify-"):
                         controllist[3] = controllist[3].replace("verify-", "")
@@ -459,7 +472,9 @@ def _parse_pgpkeys(
     those of a local file)."""
     beginning = False
     pgp = False
-    for line in _read_lines(file_pgpkeys, encoding=encoding):
+    # errors="replace": a byte invalid in the encoding (a local file is read
+    # as UTF-8) must not stop the whole sync.
+    for line in _read_lines(file_pgpkeys, encoding=encoding, errors="replace"):
         line = line.strip()
         if beginning:
             # A new hierarchy.

@@ -539,17 +539,18 @@ def _page_list_hierarchies(dictionary, status):
                     answer += (
                         '<dt><a href="'
                         + _SUBDIR
-                        + (
+                        + html.escape(
                             hierName + ".html"
                             if _REWRITEURL
-                            else "index.py?see=" + hierName
+                            else "index.py?see=" + hierName,
+                            quote=True,
                         )
                         + '">'
-                        + line
+                        + _escape(line)
                         + "</a></dt>\n"
                     )
                 else:
-                    answer += "<dt>" + line + "</dt>\n"
+                    answer += "<dt>" + _escape(line) + "</dt>\n"
             elif not line:
                 if beginPar:
                     answer += "</p>\n"
@@ -561,19 +562,25 @@ def _page_list_hierarchies(dictionary, status):
                     answer += "</dl>\n"
                     beginHier = False
             elif line.startswith("=== "):
-                answer += "<h2>" + line.replace("=", "") + "</h2>\n"
+                answer += "<h2>" + _escape(line.replace("=", "")) + "</h2>\n"
             else:
                 if not beginPar:
                     answer += "<p>"
                     beginPar = True
+                # Escape the text, then restore the only markup the file
+                # holds on purpose (<em>), and replace the URLs written as
+                # "<URL>" (escaped as "&lt;URL&gt;") with links.
+                line = _escape(line)
+                line = line.replace("&lt;em&gt;", "<em>")
+                line = line.replace("&lt;/em&gt;", "</em>")
                 line = line.replace(
                     "opening an issue at",
                     '<a href="https://github.com/InterNetNews/'
                     + 'usenet-hierarchies/issues">opening an issue</a>.',
                 )
                 line = line.replace(
-                    "<https://github.com/Julien-Elie/"
-                    + "usenet-hierarchies/issues>.",
+                    "&lt;https://github.com/Julien-Elie/"
+                    + "usenet-hierarchies/issues&gt;.",
                     "",
                 )
                 line = line.replace(
@@ -583,14 +590,14 @@ def _page_list_hierarchies(dictionary, status):
                     + "old Master List of Newsgroup Hierarchies</a>",
                 )
                 line = line.replace(
-                    "<https://web.archive.org/web/20160407174854/"
-                    + "http://pfx.ca/mlnh/mlnhtables.html>",
+                    "&lt;https://web.archive.org/web/20160407174854/"
+                    + "http://pfx.ca/mlnh/mlnhtables.html&gt;",
                     "",
                 )
                 line = line.replace(
-                    "<https://raw.githubusercontent.com/Julien-Elie/"
+                    "&lt;https://raw.githubusercontent.com/Julien-Elie/"
                     + "usenet-hierarchies/main/nas/data/hierarchies/"
-                    + "Description>",
+                    + "Description&gt;",
                     '<a href="https://raw.githubusercontent.com/InterNetNews/'
                     + "usenet-hierarchies/main/nas/data/hierarchies/"
                     + 'Description">a merged list of hierarchies</a>',

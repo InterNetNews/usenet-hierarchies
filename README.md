@@ -326,8 +326,8 @@ bwh.admin	Administration of the BWH hierarchy
 bwh.general	General discussion
 ```
 
-- **`control.ctl`.**  Each entry begins with `## NAME`, `## NAME (description)` or
-`## NAME (*STATUS* -- description)`, where the status is one of those of
+- **`control.ctl`.**  Each entry begins with `## NAME`, `## NAME (description)`
+or `## NAME (*STATUS* -- description)`, where the status is one of those of
 ISC: `PRIVATE`, `LOCAL`, `RESERVED`, `DEFUNCT` or `HISTORIC`.  Without a
 status, the site shows the hierarchy as managed (or PGP-managed if it has a
 key).  Lines before the first entry, and `## ` lines that are not in the

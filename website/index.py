@@ -842,6 +842,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                     # goes into the href of the control article.
                     line = _escape(line)
                     group = html.escape(elem[3], quote=True)
+                    year = html.escape(elem[0][:4], quote=True)
                     if elem[2] == "changegroup":
                         if (
                             len(elem) < 8
@@ -858,7 +859,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                                     '<a href="'
                                     + _URL_CONTROL_ISC
                                     + "other.ctl/checkgroups."
-                                    + elem[0][:4]
+                                    + year
                                     + '.gz">by checkgroups</a>',
                                 )
                             )
@@ -880,7 +881,7 @@ def _page_info_hierarchies(dictionary, hierlist, controlstyle):
                             '<a href="'
                             + _URL_CONTROL_ISC
                             + "other.ctl/checkgroups."
-                            + elem[0][:4]
+                            + year
                             + '.gz">by checkgroups</a>',
                         )
                     else:

@@ -345,9 +345,10 @@ heading.
 
 - **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name
 of the hierarchy, `Key User ID:` and the key block, as in ISC's file.
-An entry whose key block is unfinished or holds bytes that are not UTF-8 is
-ignored, with a warning from the sync script, and the hierarchy keeps the
-entry of ISC's `PGPKEYS`, if any.
+A key block that is unfinished or holds bytes that are not UTF-8 is
+ignored, with a warning from the sync script.  If the entry has no other,
+complete key block, the hierarchy keeps the entry of ISC's `PGPKEYS`, if
+any; otherwise the complete key replaces ISC's.
 
 - **`newsgroups`.**  The local file lists *all* the newsgroups of each
 hierarchy it mentions: they replace ISC's newsgroups of that hierarchy.

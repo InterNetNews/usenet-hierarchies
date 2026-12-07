@@ -321,24 +321,46 @@ def _html_end():
     return answer
 
 
+_MAIL_PATTERN = (
+    "([_a-zA-Z0-9-+]+)(\\.[_a-zA-Z0-9-+]+)*"
+    "@([a-zA-Z0-9-]+)(\\.[a-zA-Z0-9-]+)*(\\.[a-zA-Z]{2,4})"
+)
+_URL_PATTERN = (
+    "(ftp|http|https):\\/\\/(\\w+:{0,1}\\w*@)?"
+    "(\\S+)(:[0-9]+)?(\\/|\\/([\\w#!:.?+=&%@!\\-\\/]))?"
+)
+
+
 def _anchorify(text, mailModif=True, urlModif=True):
-    """Recognize URL and mail patterns, and HTMLify them."""
-    text = _escape(text)
-    if mailModif:
-        text = re.sub(
-            "([_a-zA-Z0-9-+]+)(\\.[_a-zA-Z0-9-+]+)*"
-            "@([a-zA-Z0-9-]+)(\\.[a-zA-Z0-9-]+)*(\\.[a-zA-Z]{2,4})",
-            '<a href="mailto:\\g<0>">\\g<0></a>',
-            text,
-        )
+    """Recognize URL and mail patterns, and HTMLify them.
+
+    The patterns are searched in the raw text, then each piece is escaped:
+    the text with _escape(), and the href of a link with its quotes escaped
+    too, so that no character of the data can end the attribute.  At the
+    same position a URL wins over a mail address, so that the "user@host"
+    of http://user@host/ does not become a link inside the link."""
+    patterns = []
     if urlModif:
-        text = re.sub(
-            "(ftp|http|https):\\/\\/(\\w+:{0,1}\\w*@)?"
-            "(\\S+)(:[0-9]+)?(\\/|\\/([\\w#!:.?+=&%@!\\-\\/]))?",
-            '<a href="\\g<0>">\\g<0></a>',
-            text,
+        patterns.append("(?P<url>" + _URL_PATTERN + ")")
+    if mailModif:
+        patterns.append("(?P<mail>" + _MAIL_PATTERN + ")")
+    if not patterns:
+        return _escape(text)
+    answer = ""
+    pos = 0
+    for match in re.finditer("|".join(patterns), text):
+        link = match.group(0)
+        href = link if match.lastgroup == "url" else "mailto:" + link
+        answer += (
+            _escape(text[pos : match.start()])
+            + '<a href="'
+            + html.escape(href, quote=True)
+            + '">'
+            + _escape(link)
+            + "</a>"
         )
-    return text
+        pos = match.end()
+    return answer + _escape(text[pos:])
 
 
 def _print_list_hierarchies(hierlist):

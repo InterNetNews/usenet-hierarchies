@@ -73,8 +73,17 @@ def _fetch(url, path):
     tmp_path = path + ".tmp"
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     with urllib.request.urlopen(request, timeout=120) as response:
+        # The size announced by the server, if any.  A connection closed
+        # early is not an error for urllib: it just ends the data.
+        length = response.headers.get("Content-Length", "")
         with open(tmp_path, "wb") as out:
             shutil.copyfileobj(response, out)
+            received = out.tell()
+    if length.isdigit() and received != int(length):
+        os.remove(tmp_path)
+        raise OSError(
+            "incomplete download: %d of %s bytes" % (received, length)
+        )
     os.replace(tmp_path, path)
 
 

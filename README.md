@@ -342,6 +342,9 @@ description in parentheses. For example,
 
 - **`PGPKEYS`.**  Each entry begins with a line of underscores, then the name
 of the hierarchy, `Key User ID:` and the key block, as in ISC's file.
+An entry whose key block is damaged (it holds bytes that are not UTF-8) is
+ignored, with a warning from the sync script, and the hierarchy keeps the
+entry of ISC's `PGPKEYS`, if any.
 
 - **`newsgroups`.**  The local file lists *all* the newsgroups of each
 hierarchy it mentions: they replace ISC's newsgroups of that hierarchy.
